@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#06080D" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="description" content="SENSORYLAB — real-time hardware telemetry, sensor diagnostics, CSV recording, panel inspection and speaker laboratory. Zero fake data." />
+<title>SENSORYLAB — Live Device Diagnostics</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --bg: #06080D;
+    --card: #0E131F;
+    --card-2: #131A2A;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.14);
+    --cyan: #00F0FF;
+    --emerald: #10B981;
+    --amber: #F59E0B;
+    --red: #EF4444;
+    --violet: #A78BFA;
+    --magenta: #F472B6;
+    --text: #E5E7EB;
+    --muted: #6B7280;
+    --dim: #374151;
+  }
+  * { -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; }
+  html { scrollbar-width: thin; scrollbar-color: rgba(0,240,255,0.4) rgba(255,255,255,0.04); }
+  body { overscroll-behavior: none; min-height: 100vh; padding-bottom: env(safe-area-inset-bottom); }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+  ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(0,240,255,0.45), rgba(16,185,129,0.35)); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0,240,255,0.7); }
+  :focus-visible { outline: 2px solid rgba(0,240,255,0.7); outline-offset: 2px; border-radius: 8px; }
+
+  .mono { font-family: "SF Mono", ui-monospace, Menlo, Monaco, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .card {
+    background: linear-gradient(180deg, rgba(19,26,42,0.9) 0%, rgba(14,19,31,0.9) 100%);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  .card-inner {
+    background: rgba(6,8,13,0.5);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .glow-cyan { box-shadow: 0 0 24px rgba(0,240,255,0.25), inset 0 0 12px rgba(0,240,255,0.08); }
+  .glow-emerald { box-shadow: 0 0 24px rgba(16,185,129,0.25); }
+  .glow-amber { box-shadow: 0 0 24px rgba(245,158,11,0.25); }
+  .text-cyan { color: var(--cyan); }
+  .text-emerald { color: var(--emerald); }
+  .text-amber { color: var(--amber); }
+  .text-violet { color: var(--violet); }
+  .text-muted { color: var(--muted); }
+  .border-cyan { border-color: var(--cyan); }
+  .bg-cyan-10 { background: rgba(0,240,255,0.1); }
+  .bg-emerald-10 { background: rgba(16,185,129,0.1); }
+  .bg-amber-10 { background: rgba(245,158,11,0.1); }
+  .bg-red-10 { background: rgba(239,68,68,0.1); }
+  .bg-violet-10 { background: rgba(167,139,250,0.1); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 999px;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    border: 1px solid var(--border); white-space: nowrap;
+  }
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge-live { background: rgba(16,185,129,0.12); color: var(--emerald); border-color: rgba(16,185,129,0.3); }
+  .badge-live .dot { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); animation: pulse 1.8s infinite; }
+  .badge-locked { background: rgba(245,158,11,0.1); color: var(--amber); border-color: rgba(245,158,11,0.3); }
+  .badge-locked .dot { background: var(--amber); }
+  .badge-wait { background: rgba(107,114,128,0.15); color: var(--muted); border-color: var(--border); }
+  .badge-wait .dot { background: var(--muted); }
+  .badge-denied { background: rgba(239,68,68,0.12); color: var(--red); border-color: rgba(239,68,68,0.3); }
+  .badge-denied .dot { background: var(--red); }
+  .badge-active { background: rgba(0,240,255,0.12); color: var(--cyan); border-color: rgba(0,240,255,0.3); }
+  .badge-active .dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .badge-rec { background: rgba(239,68,68,0.14); color: var(--red); border-color: rgba(239,68,68,0.4); }
+  .badge-rec .dot { background: var(--red); box-shadow: 0 0 8px var(--red); animation: pulse 0.9s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes glowPulse { 0%,100% { box-shadow: 0 0 20px rgba(0,240,255,0.4), 0 0 40px rgba(0,240,255,0.15); } 50% { box-shadow: 0 0 30px rgba(0,240,255,0.7), 0 0 60px rgba(0,240,255,0.25); } }
+  .activate-btn {
+    background: linear-gradient(135deg, rgba(0,240,255,0.15) 0%, rgba(0,240,255,0.05) 100%);
+    border: 1px solid rgba(0,240,255,0.4);
+    color: var(--cyan);
+    animation: glowPulse 2.4s ease-in-out infinite;
+    transition: all 0.2s;
+  }
+  .activate-btn:active { transform: scale(0.98); }
+  .activate-btn.active {
+    background: linear-gradient(135deg, rgba(16,185,129,0.2) 0%, rgba(16,185,129,0.05) 100%);
+    border-color: rgba(16,185,129,0.5);
+    color: var(--emerald);
+    animation: none;
+    box-shadow: 0 0 20px rgba(16,185,129,0.3);
+  }
+  .progress-track { background: rgba(255,255,255,0.06); border-radius: 999px; overflow: hidden; height: 6px; }
+  .progress-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; background: linear-gradient(90deg, var(--cyan), var(--emerald)); }
+  .progress-fill-amber { background: linear-gradient(90deg, var(--amber), #F97316); }
+  .progress-fill-red { background: linear-gradient(90deg, var(--red), #F97316); }
+
+  /* Ambient background */
+  .bg-fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .bg-grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,0.028) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.028) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 0%, black 25%, transparent 78%);
+    mask-image: radial-gradient(ellipse at 50% 0%, black 25%, transparent 78%);
+  }
+  .bg-blob { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: 0.13; }
+  .blob-a { background: radial-gradient(circle, rgba(0,240,255,0.9) 0%, transparent 62%); top: -38vmax; left: -24vmax; animation: drift 46s ease-in-out infinite alternate; }
+  .blob-b { background: radial-gradient(circle, rgba(16,185,129,0.8) 0%, transparent 62%); bottom: -42vmax; right: -28vmax; animation: drift 58s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { to { transform: translate(9vmax, 7vmax) scale(1.1); } }
+
+  /* 3D Cube */
+  .scene { perspective: 900px; perspective-origin: 50% 50%; }
+  .cube { position: relative; width: 140px; height: 220px; transform-style: preserve-3d; transition: transform 0.08s linear; }
+  .face {
+    position: absolute;
+    border: 1.5px solid rgba(0,240,255,0.55);
+    background: linear-gradient(135deg, rgba(0,240,255,0.08), rgba(0,240,255,0.02));
+    box-shadow: inset 0 0 20px rgba(0,240,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--cyan); letter-spacing: 0.1em;
+  }
+  .face.front  { width: 140px; height: 220px; transform: translateZ(12px); }
+  .face.back   { width: 140px; height: 220px; transform: rotateY(180deg) translateZ(12px); }
+  .face.right  { width: 24px;  height: 220px; left: 58px; transform: rotateY(90deg) translateZ(70px); }
+  .face.left   { width: 24px;  height: 220px; left: 58px; transform: rotateY(-90deg) translateZ(70px); }
+  .face.top    { width: 140px; height: 24px; top: 98px; transform: rotateX(90deg) translateZ(12px); }
+  .face.bottom { width: 140px; height: 24px; top: 98px; transform: rotateX(-90deg) translateZ(12px); }
+  .face.front::before {
+    content: ""; position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    width: 40px; height: 4px; border-radius: 2px; background: rgba(0,240,255,0.4);
+  }
+
+  /* Spirit Level */
+  .level-wrap {
+    position: relative; width: 220px; height: 220px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, rgba(0,240,255,0.06), rgba(6,8,13,0.9));
+    border: 1px solid var(--border-strong);
+  }
+  .level-crosshair {
+    position: absolute; inset: 0; border-radius: 50%;
+    background:
+      linear-gradient(to right, transparent 49.5%, rgba(255,255,255,0.1) 49.5%, rgba(255,255,255,0.1) 50.5%, transparent 50.5%),
+      linear-gradient(to bottom, transparent 49.5%, rgba(255,255,255,0.1) 49.5%, rgba(255,255,255,0.1) 50.5%, transparent 50.5%);
+  }
+  .level-ring { position: absolute; border: 1px dashed rgba(255,255,255,0.1); border-radius: 50%; }
+  .level-bubble {
+    position: absolute; width: 28px; height: 28px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #10B981, #047857);
+    box-shadow: 0 0 20px rgba(16,185,129,0.8), inset 0 0 8px rgba(255,255,255,0.3);
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  .level-bubble.off {
+    background: radial-gradient(circle at 35% 35%, #F59E0B, #B45309);
+    box-shadow: 0 0 20px rgba(245,158,11,0.6), inset 0 0 8px rgba(255,255,255,0.3);
+  }
+
+  /* Compass */
+  .compass-svg { width: 260px; height: 260px; }
+  .compass-needle { transform-origin: 130px 130px; transition: transform 0.12s linear; }
+
+  /* Tab bar */
+  .tab-btn {
+    flex: 1; padding: 10px 4px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
+    transition: color 0.2s;
+  }
+  .tab-btn.active { color: var(--cyan); }
+  .tab-btn svg { width: 22px; height: 22px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .tab-panel.active > .card { animation: cardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .tab-panel.active > .card:nth-child(2) { animation-delay: 0.05s; }
+  .tab-panel.active > .card:nth-child(3) { animation-delay: 0.10s; }
+  .tab-panel.active > .card:nth-child(4) { animation-delay: 0.15s; }
+  .tab-panel.active > .card:nth-child(5) { animation-delay: 0.20s; }
+  .tab-panel.active > .card:nth-child(6) { animation-delay: 0.25s; }
+  .tab-panel.active > .card:nth-child(7) { animation-delay: 0.30s; }
+  .tab-panel.active > .card:nth-child(8) { animation-delay: 0.35s; }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  canvas { display: block; image-rendering: auto; }
+
+  .touch-pad {
+    background:
+      radial-gradient(circle at 50% 50%, rgba(0,240,255,0.05), transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 30px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 30px);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    touch-action: none;
+  }
+
+  .ring-gauge { transform: rotate(-90deg); }
+  .header-bg { background: linear-gradient(180deg, rgba(0,240,255,0.06) 0%, transparent 100%); border-bottom: 1px solid var(--border); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); animation: pulse 2s infinite; }
+  .matrix-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); align-items: center; }
+  .matrix-row:last-child { border-bottom: none; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.02em;
+    border: 1px solid var(--border-strong);
+    background: rgba(255,255,255,0.03);
+    color: var(--text);
+    transition: all 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; pointer-events: none; }
+  .btn-cyan { background: rgba(0,240,255,0.1); border-color: rgba(0,240,255,0.4); color: var(--cyan); }
+  .btn-emerald { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.4); color: var(--emerald); }
+  .btn-red { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.4); color: var(--red); }
+  .btn-amber { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.4); color: var(--amber); }
+  @media (hover: hover) {
+    .btn:hover { border-color: rgba(0,240,255,0.5); filter: brightness(1.15); }
+    .chip:hover { border-color: rgba(0,240,255,0.45); color: var(--cyan); }
+    .seg button:hover { color: var(--text); }
+    .tab-btn:hover { color: var(--text); }
+  }
+
+  .sparkline { display: flex; align-items: flex-end; gap: 1px; height: 40px; }
+  .sparkline-bar { flex: 1; background: linear-gradient(to top, var(--cyan), rgba(0,240,255,0.2)); border-radius: 1px 1px 0 0; min-height: 1px; }
+  .hidden-ns { display: none !important; }
+
+  /* Range sliders */
+  input[type=range].range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; }
+  .range::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--cyan) var(--fill, 50%), rgba(255,255,255,0.08) var(--fill, 50%)); }
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; margin-top: -8px;
+    background: #0E131F; border: 2px solid var(--cyan);
+    box-shadow: 0 0 12px rgba(0,240,255,0.6), inset 0 0 4px rgba(0,240,255,0.4);
+  }
+  .range::-moz-range-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); }
+  .range::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--cyan); }
+  .range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #0E131F; border: 2px solid var(--cyan); box-shadow: 0 0 12px rgba(0,240,255,0.6); }
+
+  /* Segmented controls */
+  .seg { display: flex; background: rgba(6,8,13,0.6); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; padding: 7px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; border-radius: 7px; color: var(--muted); transition: all 0.15s; }
+  .seg button.on { background: rgba(0,240,255,0.14); color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(0,240,255,0.35); }
+  .seg button:disabled { opacity: 0.4; }
+
+  .chip {
+    padding: 7px 0; font-size: 11px; text-align: center;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: rgba(255,255,255,0.02); color: var(--text); transition: all 0.15s;
+  }
+  .chip.on { border-color: rgba(0,240,255,0.5); color: var(--cyan); background: rgba(0,240,255,0.08); }
+  .chip:active { transform: scale(0.95); }
+
+  /* Full-screen panel tester */
+  #screentest { position: fixed; inset: 0; z-index: 100; display: none; touch-action: manipulation; overscroll-behavior: contain; cursor: pointer; }
+  #screentest.open { display: block; }
+  .st-hud {
+    position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: 50%; transform: translateX(-50%);
+    padding: 8px 16px; border-radius: 12px; text-align: center;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+    transition: opacity 0.6s; pointer-events: none; max-width: 90vw;
+  }
+  .st-exit {
+    position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: 14px;
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700; border: 1px solid currentColor;
+    transition: opacity 0.6s; cursor: pointer;
+  }
+  .st-dots { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 20px); left: 50%; transform: translateX(-50%); display: flex; gap: 9px; transition: opacity 0.6s; pointer-events: none; }
+  .st-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.3; }
+  .st-dot.on { opacity: 1; box-shadow: 0 0 8px currentColor; }
+  #screentest.st-dim .st-hud, #screentest.st-dim .st-exit, #screentest.st-dim .st-dots { opacity: 0.12; }
+
+  /* Toast */
+  #toast {
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 86px);
+    transform: translateX(-50%) translateY(10px);
+    z-index: 60; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+    background: rgba(14,19,31,0.95); border: 1px solid rgba(0,240,255,0.35);
+    border-radius: 12px; padding: 10px 16px;
+    font-size: 12px; font-weight: 600; color: var(--cyan);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5), 0 0 20px rgba(0,240,255,0.15);
+    max-width: 88vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bg-blob, .activate-btn, .badge .dot, .status-dot { animation: none !important; }
+    .tab-panel.active > .card { animation: none !important; }
+    .cube, .compass-needle, .progress-fill { transition: none !important; }
+  }
+</style>
+</head>
+<body class="antialiased">
+
+<!-- AMBIENT BACKGROUND -->
+<div class="bg-fx" aria-hidden="true">
+  <div class="bg-blob blob-a"></div>
+  <div class="bg-blob blob-b"></div>
+  <div class="bg-grid"></div>
+</div>
+
+<noscript>
+  <div style="position:fixed;inset:0;z-index:200;background:#06080D;color:#F59E0B;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-weight:600;">
+    SENSORYLAB requires JavaScript to read device sensors.
+  </div>
+</noscript>
+
+<!-- HEADER -->
+<header class="header-bg sticky top-0 z-40 backdrop-blur-xl pt-[env(safe-area-inset-top)] relative">
+  <div class="px-4 py-3 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 flex-shrink-0">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: linear-gradient(135deg, rgba(0,240,255,0.25), rgba(16,185,129,0.15)); border: 1px solid rgba(0,240,255,0.3);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00F0FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+      </div>
+      <div>
+        <div class="text-[13px] font-bold tracking-wider">SENSORYLAB</div>
+        <div class="text-[10px] text-muted tracking-widest">LIVE DEVICE TELEMETRY</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 flex-wrap justify-end">
+      <button id="hdr-rec" class="badge badge-rec hidden-ns" aria-label="Recording in progress — jump to Motion tab"><span class="dot"></span>REC</button>
+      <button id="hdr-tone" class="badge badge-active hidden-ns" aria-label="Tone playing — jump to Audio tab"><span class="dot"></span><span id="hdr-tone-f">♪ TONE</span></button>
+      <span id="secBadge" class="badge badge-wait"><span class="dot"></span><span id="secText">TLS</span></span>
+      <span id="onlineBadge" class="badge badge-live"><span class="dot"></span><span id="onlineText">ONLINE</span></span>
+    </div>
+  </div>
+</header>
+
+<main class="px-3 pt-3 pb-28 max-w-2xl mx-auto relative z-10">
+
+  <!-- ============ TAB: OVERVIEW ============ -->
+  <section id="tab-overview" class="tab-panel active space-y-3">
+
+    <!-- Hardware Fingerprint -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">01 · HARDWARE FINGERPRINT</div>
+          <div class="text-sm font-semibold mt-0.5">Device & Display Telemetry</div>
+        </div>
+        <span class="badge badge-live"><span class="dot"></span>LIVE</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="card-inner p-3">
+          <div class="text-[10px] text-muted tracking-widest">CPU LOGICAL CORES</div>
+          <div class="text-xl font-bold mono text-cyan mt-1" id="hw-cores">—</div>
+        </div>
+        <div class="card-inner p-3">
+          <div class="text-[10px] text-muted tracking-widest">MAX TOUCH POINTS</div>
+          <div class="text-xl font-bold mono text-emerald mt-1" id="hw-touch">—</div>
+        </div>
+        <div class="card-inner p-3 col-span-2">
+          <div class="text-[10px] text-muted tracking-widest">WEBGL GPU</div>
+          <div class="text-[11px] mono mt-1 break-words" id="hw-gpu-vendor">—</div>
+          <div class="text-[11px] mono text-cyan break-words" id="hw-gpu-renderer">—</div>
+        </div>
+        <div class="card-inner p-3">
+          <div class="text-[10px] text-muted tracking-widest">LOGICAL RES</div>
+          <div class="text-sm font-bold mono mt-1" id="hw-logres">—</div>
+        </div>
+        <div class="card-inner p-3">
+          <div class="text-[10px] text-muted tracking-widest">PHYSICAL RES</div>
+          <div class="text-sm font-bold mono mt-1 text-cyan" id="hw-phyres">—</div>
+        </div>
+        <div class="card-inner p-3">
+          <div class="text-[10px] text-muted tracking-widest">DEVICE PIXEL RATIO</div>
+          <div class="text-sm font-bold mono mt-1" id="hw-dpr">—</div>
+        </div>
+        <div class="card-inner p-3">
+          <div class="text-[10px] text-muted tracking-widest">COLOR GAMUT</div>
+          <div class="text-sm font-bold mono mt-1" id="hw-gamut">—</div>
+        </div>
+        <div class="card-inner p-3 col-span-2">
+          <div class="text-[10px] text-muted tracking-widest">HDR · COLOR DEPTH · PLATFORM</div>
+          <div class="text-[11px] mono mt-1" id="hw-hdr">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Storage Quota -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">02 · BROWSER ORIGIN STORAGE</div>
+          <div class="text-sm font-semibold mt-0.5">Quota Allocated to this Site</div>
+        </div>
+        <span class="badge badge-live"><span class="dot"></span>LIVE</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mb-3">
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">USED</div>
+          <div class="text-sm font-bold mono text-amber mt-0.5" id="st-used">—</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">QUOTA</div>
+          <div class="text-sm font-bold mono text-cyan mt-0.5" id="st-quota">—</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">FREE</div>
+          <div class="text-sm font-bold mono text-emerald mt-0.5" id="st-free">—</div>
+        </div>
+      </div>
+      <div class="progress-track"><div id="st-bar" class="progress-fill" style="width: 0%"></div></div>
+      <div class="text-[10px] text-muted mt-2 leading-relaxed">ⓘ This is the browser's per-origin quota (IndexedDB / Cache / LocalStorage), NOT total device disk. On iOS Safari this is typically ~1 GB.</div>
+    </div>
+
+    <!-- RAM / Heap -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">03 · MEMORY SUBSYSTEM</div>
+          <div class="text-sm font-semibold mt-0.5">RAM & JavaScript Heap</div>
+        </div>
+        <span id="ram-badge" class="badge badge-wait"><span class="dot"></span>PROBING</span>
+      </div>
+
+      <!-- Chromium path -->
+      <div id="ram-chromium" class="hidden-ns">
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div class="card-inner p-3">
+            <div class="text-[10px] text-muted tracking-widest">APPROX SYSTEM RAM</div>
+            <div class="text-xl font-bold mono text-cyan mt-1" id="ram-device">—</div>
+          </div>
+          <div class="card-inner p-3 flex items-center justify-center">
+            <svg width="80" height="80" viewBox="0 0 80 80" class="ring-gauge">
+              <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="6"/>
+              <circle id="ram-ring" cx="40" cy="40" r="34" fill="none" stroke="url(#ramGrad)" stroke-width="6" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
+              <defs><linearGradient id="ramGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00F0FF"/><stop offset="100%" stop-color="#10B981"/></linearGradient></defs>
+            </svg>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">USED</div>
+            <div class="text-xs font-bold mono text-amber mt-0.5" id="ram-used">—</div>
+          </div>
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">TOTAL</div>
+            <div class="text-xs font-bold mono text-cyan mt-0.5" id="ram-total">—</div>
+          </div>
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">LIMIT</div>
+            <div class="text-xs font-bold mono text-emerald mt-0.5" id="ram-limit">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- iOS / Safari path -->
+      <div id="ram-ios" class="hidden-ns">
+        <div class="card-inner p-3 mb-3" style="border-color: rgba(245,158,11,0.3);">
+          <div class="flex items-start gap-2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0 mt-0.5"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+            <div class="text-[11px] leading-relaxed">
+              <div class="font-semibold text-amber mb-1">Locked by iOS Web Sandbox (Native App Only)</div>
+              <div class="text-muted">WebKit intentionally hides <span class="mono">navigator.deviceMemory</span> and <span class="mono">performance.memory</span> for fingerprinting privacy. Real RAM figures are only exposed to native apps via sysctl.</div>
+            </div>
+          </div>
+        </div>
+        <div class="text-[11px] text-muted mb-2">Interactive Browser Memory Stress Test — allocates real <span class="mono">Uint8Array</span> chunks of 10 MB each in this tab's heap.</div>
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">ALLOCATED</div>
+            <div class="text-sm font-bold mono text-cyan mt-0.5" id="alloc-chunks">0</div>
+          </div>
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">BYTES</div>
+            <div class="text-sm font-bold mono text-amber mt-0.5" id="alloc-bytes">0 MB</div>
+          </div>
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">STATUS</div>
+            <div class="text-xs font-bold mono text-emerald mt-1" id="alloc-status">READY</div>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button id="alloc-add" class="btn btn-cyan flex-1">+ Allocate 10 MB</button>
+          <button id="alloc-release" class="btn btn-red flex-1">Release All</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Network Ping -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">04 · NETWORK LATENCY</div>
+          <div class="text-sm font-semibold mt-0.5">Round-Trip Fetch Probe</div>
+        </div>
+        <button id="ping-btn" class="btn btn-cyan text-[11px] py-1.5 px-3">Ping</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">LATENCY</div>
+          <div class="text-lg font-bold mono text-cyan mt-0.5" id="ping-ms">—</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">CONNECTION</div>
+          <div class="text-xs font-bold mono mt-1" id="ping-conn">—</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">DOWNLINK</div>
+          <div class="text-xs font-bold mono mt-1" id="ping-dl">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- iOS Sandbox Matrix -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">05 · SENSOR ACCESS MATRIX</div>
+          <div class="text-sm font-semibold mt-0.5">What the Web Can & Cannot See</div>
+        </div>
+      </div>
+      <div id="matrix-list" class="text-[12px]"></div>
+      <div class="text-[10px] text-muted mt-3 leading-relaxed">ⓘ "Locked" means the API is either deprecated, not exposed to WebKit, or restricted to native apps. This is a privacy/security decision by Apple — not a bug.</div>
+    </div>
+
+  </section>
+
+  <!-- ============ TAB: MOTION ============ -->
+  <section id="tab-motion" class="tab-panel space-y-3">
+
+    <!-- Activate Button -->
+    <div class="card p-4">
+      <div class="text-[11px] text-muted tracking-widest mb-2">MOTION & COMPASS PERMISSION</div>
+      <button id="activate-btn" class="activate-btn w-full py-3.5 rounded-xl font-bold tracking-wider text-sm">
+        ⚡ ACTIVATE MOTION & COMPASS SENSORS
+      </button>
+      <div class="text-[10px] text-muted mt-2 leading-relaxed">iOS Safari requires an explicit tap over HTTPS to unlock the gyroscope, accelerometer, and magnetometer. Android/desktop auto-activate.</div>
+      <div class="flex flex-wrap gap-1.5 mt-3">
+        <span id="perm-motion" class="badge badge-wait"><span class="dot"></span>MOTION · WAITING</span>
+        <span id="perm-orient" class="badge badge-wait"><span class="dot"></span>ORIENTATION · WAITING</span>
+        <span id="perm-compass" class="badge badge-wait"><span class="dot"></span>COMPASS · WAITING</span>
+      </div>
+    </div>
+
+    <!-- 3D Cube -->
+    <div class="card p-4">
+      <div class="text-[11px] text-muted tracking-widest mb-1">3D ORIENTATION · EULER ANGLES</div>
+      <div class="text-sm font-semibold mb-3">Live Device Wireframe</div>
+      <div class="flex flex-col items-center gap-4">
+        <div class="scene" style="width: 220px; height: 260px; display: flex; align-items: center; justify-content: center;">
+          <div id="cube" class="cube">
+            <div class="face front">FRONT</div>
+            <div class="face back">BACK</div>
+            <div class="face right"></div>
+            <div class="face left"></div>
+            <div class="face top"></div>
+            <div class="face bottom"></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 w-full text-center">
+          <div class="card-inner p-2">
+            <div class="text-[9px] text-muted tracking-widest">α YAW</div>
+            <div class="text-sm font-bold mono text-cyan" id="or-a">—</div>
+          </div>
+          <div class="card-inner p-2">
+            <div class="text-[9px] text-muted tracking-widest">β PITCH</div>
+            <div class="text-sm font-bold mono text-emerald" id="or-b">—</div>
+          </div>
+          <div class="card-inner p-2">
+            <div class="text-[9px] text-muted tracking-widest">γ ROLL</div>
+            <div class="text-sm font-bold mono text-amber" id="or-g">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Spirit Level -->
+    <div class="card p-4">
+      <div class="text-[11px] text-muted tracking-widest mb-1">PRECISION BUBBLE LEVEL</div>
+      <div class="text-sm font-semibold mb-3">Pitch (β) × Roll (γ)</div>
+      <div class="flex justify-center">
+        <div class="level-wrap">
+          <div class="level-ring" style="inset: 25%;"></div>
+          <div class="level-ring" style="inset: 40%;"></div>
+          <div class="level-crosshair"></div>
+          <div id="level-bubble" class="level-bubble off"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">PITCH (X)</div>
+          <div class="text-sm font-bold mono text-emerald" id="level-x">0.0°</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">ROLL (Y)</div>
+          <div class="text-sm font-bold mono text-emerald" id="level-y">0.0°</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accelerometer -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">HIGH-G ACCELEROMETER</div>
+          <div class="text-sm font-semibold mt-0.5">Linear + Gravity · m/s²</div>
+        </div>
+        <button id="g-reset" class="btn text-[11px] py-1 px-2.5">Reset Peak</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mb-2">
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">X</div>
+          <div class="text-sm font-bold mono text-cyan" id="ac-x">0.00</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">Y</div>
+          <div class="text-sm font-bold mono text-emerald" id="ac-y">0.00</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">Z</div>
+          <div class="text-sm font-bold mono text-amber" id="ac-z">0.00</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">TOTAL G-FORCE</div>
+          <div class="text-lg font-bold mono text-cyan" id="ac-g">0.00 G</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">PEAK G-FORCE</div>
+          <div class="text-lg font-bold mono text-amber" id="ac-peak">0.00 G</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gyroscope rotation rate -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">GYROSCOPE · ROTATION RATE</div>
+          <div class="text-sm font-semibold mt-0.5">Angular Velocity · deg/s</div>
+        </div>
+        <span id="gy-badge" class="badge badge-wait"><span class="dot"></span>STANDBY</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">α YAW</div>
+          <div class="text-sm font-bold mono text-cyan" id="gy-a">—</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">β PITCH</div>
+          <div class="text-sm font-bold mono text-emerald" id="gy-b">—</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">γ ROLL</div>
+          <div class="text-sm font-bold mono text-amber" id="gy-g">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Oscilloscope -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">LIVE OSCILLOSCOPE</div>
+          <div class="text-sm font-semibold mt-0.5">3-Axis Acceleration Waveform</div>
+        </div>
+        <div class="flex gap-2 text-[10px] mono">
+          <span class="text-cyan">● X</span>
+          <span class="text-emerald">● Y</span>
+          <span class="text-amber">● Z</span>
+        </div>
+      </div>
+      <canvas id="scope" width="600" height="200" class="w-full rounded-lg" style="background: rgba(6,8,13,0.7); border: 1px solid var(--border);"></canvas>
+    </div>
+
+    <!-- ★ NEW: Sensor Data Recorder (CSV Export) -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">SENSOR DATA RECORDER</div>
+          <div class="text-sm font-semibold mt-0.5">Accelerometer + Gyroscope → CSV</div>
+        </div>
+        <span id="rec-badge" class="badge badge-wait"><span class="dot"></span>STANDBY</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mb-3">
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">ELAPSED</div>
+          <div class="text-sm font-bold mono text-cyan mt-0.5" id="rec-elapsed">0.0s</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">SAMPLES</div>
+          <div class="text-sm font-bold mono text-emerald mt-0.5" id="rec-samples">0</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">RATE</div>
+          <div class="text-sm font-bold mono text-amber mt-0.5" id="rec-rate">— Hz</div>
+        </div>
+      </div>
+      <div class="progress-track mb-3"><div id="rec-bar" class="progress-fill progress-fill-red" style="width: 0%"></div></div>
+      <div class="flex gap-2">
+        <button id="rec-btn" class="btn btn-cyan flex-1">● RECORD 30s CSV</button>
+        <button id="rec-discard" class="btn btn-red hidden-ns" aria-label="Discard recording">✕ Discard</button>
+      </div>
+      <div id="rec-status" class="text-[11px] text-muted mt-2.5">Ready — captures real devicemotion events (~60 Hz). Auto-stops & downloads at 30 s.</div>
+      <div id="rec-file" class="text-[10px] mono text-emerald mt-1 break-all hidden-ns"></div>
+      <div class="text-[10px] text-muted mt-2 leading-relaxed">ⓘ Columns: elapsed ms · linear accel XYZ · gravity accel XYZ (m/s²) · gyro αβγ (deg/s) · total G. Recording continues if you switch tabs — keep the app open & screen on.</div>
+    </div>
+
+  </section>
+
+  <!-- ============ TAB: COMPASS/GPS ============ -->
+  <section id="tab-compass" class="tab-panel space-y-3">
+
+    <!-- Compass -->
+    <div class="card p-4">
+      <div class="text-[11px] text-muted tracking-widest mb-1">DIGITAL MAGNETOMETER</div>
+      <div class="text-sm font-semibold mb-3">True North Heading</div>
+      <div class="flex flex-col items-center">
+        <svg class="compass-svg" viewBox="0 0 260 260">
+          <defs>
+            <linearGradient id="needleGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#EF4444"/>
+              <stop offset="50%" stop-color="#EF4444"/>
+              <stop offset="50%" stop-color="#E5E7EB"/>
+              <stop offset="100%" stop-color="#9CA3AF"/>
+            </linearGradient>
+            <radialGradient id="capGrad">
+              <stop offset="0%" stop-color="#00F0FF"/>
+              <stop offset="100%" stop-color="#0891B2"/>
+            </radialGradient>
+          </defs>
+          <circle cx="130" cy="130" r="120" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+          <circle cx="130" cy="130" r="105" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+          <g id="compass-ticks"></g>
+          <g font-family="SF Mono, monospace" font-size="14" font-weight="700" text-anchor="middle" fill="#E5E7EB">
+            <text x="130" y="28" fill="#EF4444">N</text>
+            <text x="238" y="135">E</text>
+            <text x="130" y="245">S</text>
+            <text x="22" y="135">W</text>
+          </g>
+          <g id="compass-needle" class="compass-needle">
+            <polygon points="130,35 138,130 130,140 122,130" fill="url(#needleGrad)" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
+          </g>
+          <circle cx="130" cy="130" r="8" fill="url(#capGrad)" stroke="rgba(0,240,255,0.5)" stroke-width="1"/>
+        </svg>
+        <div class="grid grid-cols-3 gap-2 w-full mt-3">
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">HEADING</div>
+            <div class="text-lg font-bold mono text-cyan" id="comp-deg">—°</div>
+          </div>
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">DIRECTION</div>
+            <div class="text-lg font-bold mono text-emerald" id="comp-dir">—</div>
+          </div>
+          <div class="card-inner p-2.5 text-center">
+            <div class="text-[9px] text-muted tracking-widest">ACCURACY</div>
+            <div class="text-sm font-bold mono text-amber mt-0.5" id="comp-acc">—</div>
+          </div>
+        </div>
+        <div class="text-[10px] text-muted mt-2 leading-relaxed text-center">ⓘ Activate sensors in the Motion tab first. No heading? The device may lack a magnetometer (common on desktops & Wi-Fi iPads). Wave a figure-8 to calibrate.</div>
+      </div>
+    </div>
+
+    <!-- GPS -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">PRECISION GPS TELEMETRY</div>
+          <div class="text-sm font-semibold mt-0.5">High-Accuracy Geolocation</div>
+        </div>
+        <span id="gps-badge" class="badge badge-wait"><span class="dot"></span>STANDBY</span>
+      </div>
+      <div class="flex gap-2 mb-3">
+        <button id="gps-start" class="btn btn-emerald flex-1">▶ Start GPS</button>
+        <button id="gps-stop" class="btn btn-red flex-1" disabled>■ Stop</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">LATITUDE</div>
+          <div class="text-xs font-bold mono text-cyan mt-0.5 break-all" id="gps-lat">—</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">LONGITUDE</div>
+          <div class="text-xs font-bold mono text-cyan mt-0.5 break-all" id="gps-lon">—</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">ALTITUDE (m)</div>
+          <div class="text-sm font-bold mono text-emerald" id="gps-alt">—</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">ACCURACY (±m)</div>
+          <div class="text-sm font-bold mono text-amber" id="gps-acc">—</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">SPEED (km/h)</div>
+          <div class="text-sm font-bold mono text-cyan" id="gps-spd">—</div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">HEADING</div>
+          <div class="text-sm font-bold mono text-emerald" id="gps-hdg">—</div>
+        </div>
+      </div>
+      <div class="text-[10px] text-muted mt-2 leading-relaxed">ⓘ GPS drains battery. Use outdoors with clear sky view for best accuracy. Altitude requires barometric sensor support.</div>
+    </div>
+
+  </section>
+
+  <!-- ============ TAB: AUDIO/SCREEN ============ -->
+  <section id="tab-screen" class="tab-panel space-y-3">
+
+    <!-- Sound Meter -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">ACOUSTIC SENSOR</div>
+          <div class="text-sm font-semibold mt-0.5">Microphone dB & Spectrum</div>
+        </div>
+        <span id="mic-badge" class="badge badge-wait"><span class="dot"></span>STANDBY</span>
+      </div>
+      <div class="flex gap-2 mb-3">
+        <button id="mic-start" class="btn btn-emerald flex-1">🎤 Start Sound Meter</button>
+        <button id="mic-stop" class="btn btn-red flex-1" disabled>■ Stop</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">LIVE dB</div>
+          <div class="text-xl font-bold mono text-cyan" id="mic-db">— dB</div>
+          <div class="progress-track mt-2"><div id="mic-bar" class="progress-fill" style="width: 0%"></div></div>
+        </div>
+        <div class="card-inner p-2.5">
+          <div class="text-[9px] text-muted tracking-widest">PEAK dB</div>
+          <div class="text-xl font-bold mono text-amber" id="mic-peak">— dB</div>
+        </div>
+      </div>
+      <canvas id="spectrum" width="600" height="120" class="w-full rounded-lg" style="background: rgba(6,8,13,0.7); border: 1px solid var(--border);"></canvas>
+    </div>
+
+    <!-- ★ NEW: Speaker Frequency Sweep / Tone Generator -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">SPEAKER LABORATORY</div>
+          <div class="text-sm font-semibold mt-0.5">Tone Generator & Hearing Sweep</div>
+        </div>
+        <span id="tone-badge" class="badge badge-wait"><span class="dot"></span>STANDBY</span>
+      </div>
+
+      <div class="flex items-center gap-3 mb-2">
+        <div class="flex-1 card-inner p-3">
+          <div class="text-[9px] text-muted tracking-widest">OUTPUT FREQUENCY</div>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <div class="text-3xl font-bold mono text-cyan" id="tone-freq">440 Hz</div>
+            <span class="badge badge-active mono" id="tone-note">≈ A4</span>
+          </div>
+        </div>
+        <button id="tone-play" class="btn btn-emerald flex-col w-20 h-20 rounded-xl text-lg flex-shrink-0" aria-pressed="false" aria-label="Play or stop tone">▶<span class="text-[10px] tracking-widest">PLAY</span></button>
+      </div>
+
+      <input type="range" id="tone-slider" class="range" min="0" max="1000" step="1" value="448" aria-label="Frequency, 20 hertz to 20 kilohertz, logarithmic" />
+      <div class="relative h-4 text-[9px] mono text-muted mb-2">
+        <span class="absolute left-0">20 Hz</span>
+        <span class="absolute" style="left: 23.3%; transform: translateX(-50%);">100</span>
+        <span class="absolute" style="left: 56.6%; transform: translateX(-50%);">1k</span>
+        <span class="absolute" style="left: 90%; transform: translateX(-50%);">10k</span>
+        <span class="absolute right-0">20k</span>
+      </div>
+
+      <div class="grid grid-cols-5 gap-1.5 mb-3" id="tone-presets">
+        <button class="chip" data-f="20">20 Hz</button>
+        <button class="chip" data-f="50">50 Hz</button>
+        <button class="chip" data-f="100">100 Hz</button>
+        <button class="chip" data-f="440">440 Hz</button>
+        <button class="chip" data-f="1000">1 kHz</button>
+        <button class="chip" data-f="2000">2 kHz</button>
+        <button class="chip" data-f="5000">5 kHz</button>
+        <button class="chip" data-f="10000">10 kHz</button>
+        <button class="chip" data-f="15000">15 kHz</button>
+        <button class="chip" data-f="20000">20 kHz</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div>
+          <div class="text-[9px] text-muted tracking-widest mb-1">WAVEFORM</div>
+          <div class="seg" id="tone-wave">
+            <button data-w="sine" class="on">SIN</button>
+            <button data-w="square">SQR</button>
+            <button data-w="sawtooth">SAW</button>
+            <button data-w="triangle">TRI</button>
+          </div>
+        </div>
+        <div>
+          <div class="text-[9px] text-muted tracking-widest mb-1">CHANNEL</div>
+          <div class="seg" id="tone-chan">
+            <button data-c="left">L</button>
+            <button data-c="stereo" class="on">STEREO</button>
+            <button data-c="right">R</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <div class="flex items-center justify-between mb-1">
+          <div class="text-[9px] text-muted tracking-widest">VOLUME</div>
+          <div class="text-[11px] mono text-cyan" id="tone-volval">30%</div>
+        </div>
+        <input type="range" id="tone-vol" class="range" min="0" max="100" step="1" value="30" aria-label="Tone volume percent" />
+      </div>
+
+      <div class="flex items-end gap-2 mb-2">
+        <div class="flex-1">
+          <div class="text-[9px] text-muted tracking-widest mb-1">AUTO SWEEP DURATION</div>
+          <div class="seg" id="tone-sweepdur">
+            <button data-d="10">10s</button>
+            <button data-d="20" class="on">20s</button>
+            <button data-d="30">30s</button>
+          </div>
+        </div>
+        <button id="tone-sweep" class="btn btn-cyan flex-1">▶ AUTO SWEEP</button>
+      </div>
+      <div class="progress-track mb-3"><div id="tone-sweepbar" class="progress-fill" style="width: 0%"></div></div>
+
+      <div class="text-[9px] text-muted tracking-widest mb-1">OUTPUT WAVEFORM · LIVE</div>
+      <canvas id="tone-scope" width="600" height="110" class="w-full rounded-lg mb-2" style="background: rgba(6,8,13,0.7); border: 1px solid var(--border);"></canvas>
+      <div id="tone-status" class="text-[11px] text-muted">Ready — press play. Sweep runs 20 Hz → 20 kHz exponentially.</div>
+      <div class="text-[10px] text-amber mt-2 leading-relaxed">⚠ Start at low volume. Loud high frequencies can damage speakers & hearing. If silent on iPhone, check the Ring/Silent switch and media volume. Most adults stop hearing above ~15–17 kHz.</div>
+    </div>
+
+    <!-- ★ NEW: Dead Pixel & OLED Uniformity Tester -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">PANEL INSPECTION</div>
+          <div class="text-sm font-semibold mt-0.5">Dead Pixel & OLED Uniformity</div>
+        </div>
+        <span class="badge badge-active"><span class="dot"></span>6 FIELDS</span>
+      </div>
+      <div class="text-[11px] text-muted leading-relaxed mb-3">Full-screen pure color fields expose stuck/dead pixels, OLED mura, green tint & gray banding. Tap the screen to advance:</div>
+      <div class="flex gap-1.5 mb-3">
+        <div class="flex-1 h-8 rounded-md border border-white/10" style="background:#FF0000;" title="Red"></div>
+        <div class="flex-1 h-8 rounded-md border border-white/10" style="background:#00FF00;" title="Green"></div>
+        <div class="flex-1 h-8 rounded-md border border-white/10" style="background:#0000FF;" title="Blue"></div>
+        <div class="flex-1 h-8 rounded-md border border-white/10" style="background:#FFFFFF;" title="White"></div>
+        <div class="flex-1 h-8 rounded-md border border-white/10" style="background:#000000;" title="Black"></div>
+        <div class="flex-1 h-8 rounded-md border border-white/10" style="background:#808080;" title="Gray 50%"></div>
+      </div>
+      <button id="st-start" class="btn btn-cyan w-full py-3">⛶ START FULL-SCREEN TEST</button>
+      <div id="st-lastrun" class="text-[10px] text-muted mt-2">Not run yet · max brightness & rotate device for best inspection.</div>
+      <div class="text-[10px] text-muted mt-1 leading-relaxed">ⓘ iPhone Safari has no element-fullscreen API — the test covers the full viewport instead. Tap ✕ or press Esc to exit anytime.</div>
+    </div>
+
+    <!-- FPS / ProMotion -->
+    <div class="card p-4">
+      <div class="text-[11px] text-muted tracking-widest mb-1">DISPLAY TELEMETRY</div>
+      <div class="text-sm font-semibold mb-3">Refresh Rate & Frame Timing</div>
+      <div class="grid grid-cols-3 gap-2 mb-3">
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">CURRENT FPS</div>
+          <div class="text-xl font-bold mono text-cyan" id="fps-now">—</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">DETECTED Hz</div>
+          <div class="text-xl font-bold mono text-emerald" id="fps-hz">—</div>
+        </div>
+        <div class="card-inner p-2.5 text-center">
+          <div class="text-[9px] text-muted tracking-widest">FRAME TIME</div>
+          <div class="text-xl font-bold mono text-amber" id="fps-ft">—</div>
+        </div>
+      </div>
+      <div class="text-[10px] text-muted tracking-widest mb-1">60-FRAME SPARKLINE</div>
+      <div id="fps-spark" class="sparkline"></div>
+    </div>
+
+    <!-- Multi-Touch -->
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="text-[11px] text-muted tracking-widest">MULTI-TOUCH LABORATORY</div>
+          <div class="text-sm font-semibold mt-0.5">Simultaneous Finger Tracking</div>
+        </div>
+        <span class="badge badge-live"><span class="dot"></span><span id="touch-count">0</span> PTS</span>
+      </div>
+      <canvas id="touchpad" width="600" height="280" class="touch-pad w-full"></canvas>
+      <div class="text-[10px] text-muted mt-2 leading-relaxed">ⓘ Touch the pad with multiple fingers. Each contact is tracked with a unique ID and live coordinates.</div>
+    </div>
+
+  </section>
+
+</main>
+
+<!-- TOAST -->
+<div id="toast" role="status"><span id="toast-msg"></span></div>
+
+<!-- ★ NEW: FULL-SCREEN PANEL TESTER OVERLAY -->
+<div id="screentest" aria-hidden="true">
+  <div class="st-hud" id="st-hud">
+    <div class="text-[13px] font-bold tracking-widest"><span id="st-hud-step">1/6</span> · <span id="st-hud-name">RED</span> · <span id="st-hud-hex">#FF0000</span></div>
+    <div class="text-[10px] opacity-70 mt-0.5" id="st-hint">Tap anywhere for next color</div>
+  </div>
+  <button class="st-exit" id="st-exit" aria-label="Exit screen test">✕</button>
+  <div class="st-dots" id="st-dots"></div>
+</div>
+
+<!-- BOTTOM TAB BAR -->
+<nav class="fixed bottom-0 left-0 right-0 z-40 backdrop-blur-2xl border-t" style="background: rgba(14,19,31,0.85); border-color: var(--border); padding-bottom: env(safe-area-inset-bottom);">
+  <div class="max-w-2xl mx-auto flex">
+    <button class="tab-btn active" data-tab="overview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+      OVERVIEW
+    </button>
+    <button class="tab-btn" data-tab="motion">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 010 18M12 3a15 15 0 000 18"/></svg>
+      MOTION
+    </button>
+    <button class="tab-btn" data-tab="compass">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+      COMPASS / GPS
+    </button>
+    <button class="tab-btn" data-tab="screen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/><circle cx="12" cy="12" r="4"/></svg>
+      AUDIO / SCREEN
+    </button>
+  </div>
+</nav>
+
+<script>
+/* ============================================================
+   SENSORYLAB — Core Runtime
+   ============================================================ */
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d=2) => (n === null || n === undefined || Number.isNaN(n)) ? '—' : Number(n).toFixed(d);
+const fmtBytes = (b) => {
+  if (!b && b !== 0) return '—';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+  if (b < 1024*1024*1024) return (b/(1024*1024)).toFixed(1) + ' MB';
+  return (b/(1024*1024*1024)).toFixed(2) + ' GB';
+};
+
+/* ---------- Toast ---------- */
+let toastT = 0;
+function toast(msg) {
+  $('toast-msg').textContent = msg;
+  $('toast').classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => $('toast').classList.remove('show'), 2600);
+}
+
+/* ---------- Detect iOS / Safari ---------- */
+const UA = navigator.userAgent || '';
+const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isSafari = /^((?!chrome|android).)*safari/i.test(UA);
+const isWebKitSandbox = isIOS && isSafari;
+
+/* ============================================================
+   TAB CONTROLLER
+   ============================================================ */
+const tabs = document.querySelectorAll('.tab-btn');
+const panels = {
+  overview: $('tab-overview'),
+  motion: $('tab-motion'),
+  compass: $('tab-compass'),
+  screen: $('tab-screen'),
+};
+let activeTab = 'overview';
+
+function switchTab(name) {
+  activeTab = name;
+  tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  Object.entries(panels).forEach(([k, p]) => p.classList.toggle('active', k === name));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Canvases inside hidden panels have zero size — re-measure once visible.
+  requestAnimationFrame(onResize);
+}
+tabs.forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+$('hdr-rec').addEventListener('click', () => switchTab('motion'));
+$('hdr-tone').addEventListener('click', () => switchTab('screen'));
+
+/* ============================================================
+   01. HARDWARE FINGERPRINT
+   ============================================================ */
+function probeHardware() {
+  $('hw-cores').textContent = navigator.hardwareConcurrency || '—';
+  $('hw-touch').textContent = navigator.maxTouchPoints || 0;
+  const dpr = window.devicePixelRatio || 1;
+  const sw = window.screen.width, sh = window.screen.height;
+  $('hw-logres').textContent = `${sw}×${sh}`;
+  $('hw-phyres').textContent = `${Math.round(sw*dpr)}×${Math.round(sh*dpr)}`;
+  $('hw-dpr').textContent = dpr.toFixed(2) + 'x';
+  const p3 = window.matchMedia('(color-gamut: p3)').matches;
+  const rec2020 = window.matchMedia('(color-gamut: rec2020)').matches;
+  $('hw-gamut').textContent = rec2020 ? 'REC 2020' : (p3 ? 'DISPLAY P3' : 'sRGB');
+  $('hw-gamut').className = 'text-sm font-bold mono mt-1 ' + (rec2020 ? 'text-violet' : p3 ? 'text-emerald' : 'text-muted');
+  const hdr = window.matchMedia('(dynamic-range: high)').matches;
+  const colorDepth = window.screen.colorDepth || '—';
+  $('hw-hdr').textContent = `HDR: ${hdr ? 'YES' : 'NO'} · ${colorDepth}-bit · ${navigator.platform || navigator.userAgentData?.platform || '—'}`;
+  probeGPU();
+}
+
+function probeGPU() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) { $('hw-gpu-vendor').textContent = 'WebGL unavailable'; return; }
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    if (ext) {
+      $('hw-gpu-vendor').textContent = 'VENDOR · ' + gl.getParameter(ext.UNMASKED_VENDOR_WEBGL);
+      $('hw-gpu-renderer').textContent = 'RENDERER · ' + gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+    } else {
+      $('hw-gpu-vendor').textContent = 'VENDOR · (masked by browser)';
+      $('hw-gpu-renderer').textContent = 'RENDERER · ' + gl.getParameter(gl.RENDERER);
+    }
+    const lose = gl.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+  } catch (e) {
+    $('hw-gpu-vendor').textContent = 'Error: ' + e.message;
+  }
+}
+
+/* ============================================================
+   02. STORAGE QUOTA
+   ============================================================ */
+async function probeStorage() {
+  if (!navigator.storage || !navigator.storage.estimate) {
+    $('st-used').textContent = 'N/A'; $('st-quota').textContent = 'N/A'; $('st-free').textContent = 'N/A';
+    return;
+  }
+  try {
+    const est = await navigator.storage.estimate();
+    const used = est.usage || 0;
+    const quota = est.quota || 0;
+    const free = Math.max(0, quota - used);
+    $('st-used').textContent = fmtBytes(used);
+    $('st-quota').textContent = fmtBytes(quota);
+    $('st-free').textContent = fmtBytes(free);
+    const pct = quota > 0 ? (used / quota) * 100 : 0;
+    $('st-bar').style.width = pct.toFixed(2) + '%';
+    $('st-bar').className = 'progress-fill ' + (pct > 85 ? 'progress-fill-red' : pct > 60 ? 'progress-fill-amber' : '');
+  } catch (e) {
+    $('st-used').textContent = 'ERR'; $('st-quota').textContent = 'ERR'; $('st-free').textContent = 'ERR';
+  }
+}
+
+/* ============================================================
+   03. RAM / HEAP
+   ============================================================ */
+const hasDeviceMemory = 'deviceMemory' in navigator;
+const hasPerformanceMemory = !!(window.performance && performance.memory);
+
+function setupRAM() {
+  if (hasDeviceMemory || hasPerformanceMemory) {
+    $('ram-chromium').classList.remove('hidden-ns');
+    $('ram-ios').classList.add('hidden-ns');
+    $('ram-badge').innerHTML = '<span class="dot"></span>LIVE';
+    $('ram-badge').className = 'badge badge-live';
+    if (hasDeviceMemory) $('ram-device').textContent = navigator.deviceMemory + ' GB';
+    else $('ram-device').textContent = 'Hidden';
+    updateHeap();
+    setInterval(updateHeap, 1500);
+  } else {
+    $('ram-chromium').classList.add('hidden-ns');
+    $('ram-ios').classList.remove('hidden-ns');
+    $('ram-badge').innerHTML = '<span class="dot"></span>iOS LOCKED';
+    $('ram-badge').className = 'badge badge-locked';
+    setupAllocator();
+  }
+}
+
+function updateHeap() {
+  if (!hasPerformanceMemory) return;
+  const m = performance.memory;
+  const used = m.usedJSHeapSize;
+  const total = m.totalJSHeapSize;
+  const limit = m.jsHeapSizeLimit;
+  $('ram-used').textContent = fmtBytes(used);
+  $('ram-total').textContent = fmtBytes(total);
+  $('ram-limit').textContent = fmtBytes(limit);
+  const pct = limit > 0 ? Math.min(1, used / limit) : 0;
+  const circ = 2 * Math.PI * 34;
+  $('ram-ring').setAttribute('stroke-dashoffset', circ * (1 - pct));
+}
+
+/* Allocator stress test */
+let allocChunks = [];
+function setupAllocator() {
+  $('alloc-add').addEventListener('click', () => {
+    try {
+      const chunk = new Uint8Array(10 * 1024 * 1024);
+      for (let i = 0; i < chunk.length; i += 4096) chunk[i] = 0xFF;
+      allocChunks.push(chunk);
+      updateAllocUI('OK');
+    } catch (e) {
+      updateAllocUI('FAIL: ' + e.name);
+    }
+  });
+  $('alloc-release').addEventListener('click', () => {
+    allocChunks = [];
+    if (window.gc) try { window.gc(); } catch(e) {}
+    updateAllocUI('RELEASED');
+  });
+  updateAllocUI('READY');
+}
+function updateAllocUI(status) {
+  const bytes = allocChunks.length * 10 * 1024 * 1024;
+  $('alloc-chunks').textContent = allocChunks.length;
+  $('alloc-bytes').textContent = fmtBytes(bytes);
+  $('alloc-status').textContent = status;
+  $('alloc-status').className = 'text-xs font-bold mono mt-1 ' + (status.startsWith('FAIL') ? 'text-red-500' : 'text-emerald');
+}
+
+/* ============================================================
+   04. NETWORK PING
+   ============================================================ */
+async function doPing() {
+  $('ping-ms').textContent = '…';
+  const t0 = performance.now();
+  try {
+    await fetch('https://clients3.google.com/generate_204', { mode: 'no-cors', cache: 'no-store', redirect: 'manual' });
+    const ms = performance.now() - t0;
+    $('ping-ms').textContent = ms.toFixed(0) + ' ms';
+    $('ping-ms').className = 'text-lg font-bold mono mt-0.5 ' + (ms < 100 ? 'text-emerald' : ms < 300 ? 'text-cyan' : 'text-amber');
+  } catch (e) {
+    $('ping-ms').textContent = 'FAIL';
+    $('ping-ms').className = 'text-lg font-bold mono mt-0.5 text-red-500';
+  }
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (conn) {
+    $('ping-conn').textContent = (conn.effectiveType || conn.type || '?').toUpperCase();
+    $('ping-dl').textContent = conn.downlink ? conn.downlink + ' Mbps' : '—';
+  } else {
+    $('ping-conn').textContent = 'API N/A';
+    $('ping-dl').textContent = '—';
+  }
+}
+$('ping-btn').addEventListener('click', doPing);
+
+/* ============================================================
+   05. SENSOR MATRIX
+   ============================================================ */
+function buildMatrix() {
+  const rows = [
+    ['Gyroscope',           motionAvail('gyro')],
+    ['Accelerometer',       motionAvail('accel')],
+    ['Magnetometer / Compass', compassAvail()],
+    ['GPS / Geolocation',   'live'],
+    ['Microphone',          'live'],
+    ['Speaker Output (Web Audio)', (window.AudioContext || window.webkitAudioContext) ? 'live' : 'locked'],
+    ['Display / Multi-Touch','live'],
+    ['Browser Storage Quota', navigator.storage && navigator.storage.estimate ? 'live' : 'locked'],
+    ['System RAM (deviceMemory)', hasDeviceMemory ? 'live' : 'locked'],
+    ['JS Heap (performance.memory)', hasPerformanceMemory ? 'live' : 'locked'],
+    ['Battery API (getBattery)', ('getBattery' in navigator) ? 'live' : 'locked'],
+    ['Barometer / Altimeter', 'locked'],
+    ['Proximity Sensor',    'locked'],
+    ['Ambient Light Sensor','locked'],
+    ['Face ID / Biometrics','locked'],
+  ];
+  const host = $('matrix-list');
+  host.innerHTML = rows.map(([name, status]) => {
+    const isLive = status === 'live';
+    const badge = isLive
+      ? '<span class="badge badge-live"><span class="dot"></span>LIVE · Web API</span>'
+      : '<span class="badge badge-locked"><span class="dot"></span>LOCKED · Native Only</span>';
+    return `<div class="matrix-row"><div class="text-[12px]">${name}</div>${badge}</div>`;
+  }).join('');
+}
+function motionAvail(kind) {
+  if (typeof DeviceMotionEvent === 'undefined' && typeof DeviceOrientationEvent === 'undefined') return 'locked';
+  if (isIOS) return 'live';
+  if ('DeviceMotionEvent' in window || 'DeviceOrientationEvent' in window) return 'live';
+  return 'locked';
+}
+function compassAvail() {
+  if (isIOS) return 'live';
+  if ('ondeviceorientationabsolute' in window) return 'live';
+  if ('ondeviceorientation' in window) return 'live';
+  return 'locked';
+}
+
+/* ============================================================
+   MOTION SENSORS — iOS Permission Flow
+   ============================================================ */
+const motionState = {
+  active: false,
+  orient: { alpha: 0, beta: 0, gamma: 0 },
+  motion: { x: 0, y: 0, z: 0, gx: 0, gy: 0, gz: 0 },
+  rot: { a: null, b: null, g: null },
+  peakG: 0,
+  compass: { heading: null, accuracy: null },
+};
+
+const SCOPE_LEN = 300;
+const scopeX = new Float32Array(SCOPE_LEN);
+const scopeY = new Float32Array(SCOPE_LEN);
+const scopeZ = new Float32Array(SCOPE_LEN);
+let scopeIdx = 0;
+
+function setPermBadge(id, state, label) {
+  const el = $(id);
+  const map = {
+    wait:    ['badge-wait',   'WAITING'],
+    active:  ['badge-active', 'ACTIVE'],
+    denied:  ['badge-denied', 'DENIED'],
+    locked:  ['badge-locked', 'N/A'],
+    live:    ['badge-live',   'LIVE'],
+  };
+  const [cls, defaultLabel] = map[state] || map.wait;
+  el.className = 'badge ' + cls;
+  el.innerHTML = `<span class="dot"></span>${label || defaultLabel}`;
+}
+
+async function activateMotion() {
+  if (motionState.active) return true;
+  const btn = $('activate-btn');
+  const hasMotion = typeof DeviceMotionEvent !== 'undefined';
+  const hasOrient = typeof DeviceOrientationEvent !== 'undefined';
+
+  if (!hasMotion && !hasOrient) {
+    setPermBadge('perm-motion', 'locked', 'MOTION · NOT SUPPORTED');
+    setPermBadge('perm-orient', 'locked', 'ORIENTATION · NOT SUPPORTED');
+    setPermBadge('perm-compass','locked', 'COMPASS · NOT SUPPORTED');
+    btn.textContent = '⚠ SENSORS NOT AVAILABLE ON THIS BROWSER';
+    btn.classList.add('active');
+    return false;
+  }
+
+  const needsPermMotion = hasMotion && typeof DeviceMotionEvent.requestPermission === 'function';
+  const needsPermOrient = hasOrient && typeof DeviceOrientationEvent.requestPermission === 'function';
+
+  try {
+    if (needsPermMotion) {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') {
+        setPermBadge('perm-motion', 'denied', 'MOTION · DENIED');
+        btn.textContent = '⚠ MOTION PERMISSION DENIED — TAP TO RETRY';
+        return false;
+      }
+    }
+    if (needsPermOrient) {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') {
+        setPermBadge('perm-orient', 'denied', 'ORIENTATION · DENIED');
+        btn.textContent = '⚠ ORIENTATION PERMISSION DENIED — TAP TO RETRY';
+        return false;
+      }
+    }
+
+    if (hasOrient) {
+      window.addEventListener('deviceorientation', handleOrientation, true);
+      setPermBadge('perm-orient', 'active', 'ORIENTATION · ACTIVE');
+    }
+    if (hasMotion) {
+      window.addEventListener('devicemotion', handleMotion, true);
+      setPermBadge('perm-motion', 'active', 'MOTION · ACTIVE');
+    }
+    if (!isIOS && 'ondeviceorientationabsolute' in window) {
+      window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+    }
+    setPermBadge('perm-compass', 'wait', 'COMPASS · WAITING');
+
+    motionState.active = true;
+    btn.textContent = '✓ SENSORS ACTIVE · STREAMING';
+    btn.classList.add('active');
+    return true;
+  } catch (e) {
+    setPermBadge('perm-motion', 'denied', 'MOTION · ERROR');
+    btn.textContent = '⚠ ERROR: ' + e.message;
+    return false;
+  }
+}
+
+function handleOrientation(e) {
+  motionState.orient.alpha = e.alpha || 0;
+  motionState.orient.beta  = e.beta  || 0;
+  motionState.orient.gamma = e.gamma || 0;
+  if (typeof e.webkitCompassHeading === 'number') {
+    motionState.compass.heading = e.webkitCompassHeading;
+    motionState.compass.accuracy = e.webkitCompassAccuracy;
+    setPermBadge('perm-compass', 'active', 'COMPASS · ACTIVE');
+  } else if (!isIOS && e.absolute && e.alpha !== null && e.alpha !== undefined) {
+    motionState.compass.heading = (360 - e.alpha) % 360;
+    motionState.compass.accuracy = 'ABS';
+    setPermBadge('perm-compass', 'active', 'COMPASS · ACTIVE');
+  }
+}
+
+function handleAbsoluteOrientation(e) {
+  const alpha = e.alpha;
+  if (alpha !== null && alpha !== undefined) {
+    motionState.compass.heading = (360 - alpha) % 360;
+    motionState.compass.accuracy = e.absolute ? 'HIGH' : 'LOW';
+    setPermBadge('perm-compass', 'active', 'COMPASS · ACTIVE');
+  }
+}
+
+function handleMotion(e) {
+  const a = e.acceleration || {};
+  const g = e.accelerationIncludingGravity || {};
+  const r = e.rotationRate || {};
+  motionState.motion.x = a.x ?? 0;
+  motionState.motion.y = a.y ?? 0;
+  motionState.motion.z = a.z ?? 0;
+  motionState.motion.gx = g.x ?? 0;
+  motionState.motion.gy = g.y ?? 0;
+  motionState.motion.gz = g.z ?? 0;
+  motionState.rot.a = r.alpha ?? null;
+  motionState.rot.b = r.beta ?? null;
+  motionState.rot.g = r.gamma ?? null;
+  if (r.alpha != null || r.beta != null || r.gamma != null) {
+    if ($('gy-badge').dataset.on !== '1') {
+      $('gy-badge').dataset.on = '1';
+      $('gy-badge').className = 'badge badge-live';
+      $('gy-badge').innerHTML = '<span class="dot"></span>LIVE';
+    }
+  }
+  // Peak G tracked here so it records even while other tabs are open.
+  if (g.x != null || g.y != null || g.z != null) {
+    const gt = Math.hypot(g.x || 0, g.y || 0, g.z || 0) / 9.81;
+    if (gt > motionState.peakG) motionState.peakG = gt;
+  }
+  scopeX[scopeIdx] = motionState.motion.x;
+  scopeY[scopeIdx] = motionState.motion.y;
+  scopeZ[scopeIdx] = motionState.motion.z;
+  scopeIdx = (scopeIdx + 1) % SCOPE_LEN;
+
+  if (rec.on) recSample(e);
+}
+
+$('activate-btn').addEventListener('click', activateMotion);
+$('g-reset').addEventListener('click', () => { motionState.peakG = 0; });
+
+/* ============================================================
+   ★ NEW MODULE A — SENSOR DATA RECORDER (CSV EXPORT)
+   ============================================================ */
+const rec = { on: false, rows: [], t0: 0, ui: 0, cap: 0 };
+const REC_HEADER = 'elapsed_ms,accel_x_mps2,accel_y_mps2,accel_z_mps2,grav_accel_x_mps2,grav_accel_y_mps2,grav_accel_z_mps2,gyro_alpha_degps,gyro_beta_degps,gyro_gamma_degps,total_g';
+
+function recSample(e) {
+  const t = performance.now() - rec.t0;
+  if (t >= 30000) { recStop(true); return; }
+  const a = e.acceleration || {};
+  const g = e.accelerationIncludingGravity || {};
+  const r = e.rotationRate || {};
+  const n = (v) => (v == null || Number.isNaN(v)) ? '' : Number(v).toFixed(4);
+  const gTot = (g.x != null || g.y != null || g.z != null)
+    ? (Math.hypot(g.x || 0, g.y || 0, g.z || 0) / 9.81).toFixed(4) : '';
+  rec.rows.push([t.toFixed(1), n(a.x), n(a.y), n(a.z), n(g.x), n(g.y), n(g.z), n(r.alpha), n(r.beta), n(r.gamma), gTot].join(','));
+}
+
+function recStart() {
+  rec.rows = [];
+  rec.t0 = performance.now();
+  rec.on = true;
+  clearInterval(rec.ui); clearTimeout(rec.cap);
+  rec.ui = setInterval(recTick, 100);
+  rec.cap = setTimeout(() => { if (rec.on) recStop(true); }, 30000);
+  $('rec-badge').className = 'badge badge-rec';
+  $('rec-badge').innerHTML = '<span class="dot"></span>RECORDING';
+  $('rec-btn').className = 'btn btn-red flex-1';
+  $('rec-btn').textContent = '■ STOP & EXPORT CSV';
+  $('rec-discard').classList.remove('hidden-ns');
+  $('rec-file').classList.add('hidden-ns');
+  $('rec-status').textContent = 'Recording real sensor events… auto-export at 30 s.';
+  $('rec-status').className = 'text-[11px] text-amber mt-2.5';
+  $('hdr-rec').classList.remove('hidden-ns');
+  recTick();
+}
+
+function recTick() {
+  if (!rec.on) return;
+  const el = Math.min(30, (performance.now() - rec.t0) / 1000);
+  $('rec-elapsed').textContent = el.toFixed(1) + 's';
+  $('rec-samples').textContent = rec.rows.length.toLocaleString();
+  $('rec-rate').textContent = el > 0.3 ? Math.round(rec.rows.length / el) + ' Hz' : '— Hz';
+  $('rec-bar').style.width = (el / 30 * 100).toFixed(1) + '%';
+}
+
+function recStop(exportCsv) {
+  if (!rec.on) return;
+  rec.on = false;
+  clearInterval(rec.ui); clearTimeout(rec.cap);
+  $('hdr-rec').classList.add('hidden-ns');
+  $('rec-badge').className = 'badge badge-wait';
+  $('rec-badge').innerHTML = '<span class="dot"></span>STANDBY';
+  $('rec-btn').className = 'btn btn-cyan flex-1';
+  $('rec-btn').textContent = '● RECORD 30s CSV';
+  $('rec-discard').classList.add('hidden-ns');
+  const count = rec.rows.length;
+  $('rec-samples').textContent = count.toLocaleString();
+
+  if (!exportCsv) {
+    rec.rows = [];
+    $('rec-bar').style.width = '0%';
+    $('rec-elapsed').textContent = '0.0s';
+    $('rec-rate').textContent = '— Hz';
+    $('rec-status').textContent = 'Recording discarded — nothing was saved.';
+    $('rec-status').className = 'text-[11px] text-muted mt-2.5';
+    return;
+  }
+  if (count === 0) {
+    $('rec-status').textContent = 'No sensor data captured — this device/browser delivered no devicemotion events.';
+    $('rec-status').className = 'text-[11px] text-red-500 mt-2.5';
+    toast('No sensor data to export');
+    return;
+  }
+  const csv = REC_HEADER + '\n' + rec.rows.join('\n') + '\n';
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const name = `sensorylab-motion-${stamp}.csv`;
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  $('rec-status').textContent = `Exported ✓ · ${count.toLocaleString()} samples · ${(csv.length/1024).toFixed(1)} KB`;
+  $('rec-status').className = 'text-[11px] text-emerald mt-2.5';
+  $('rec-file').textContent = '📄 ' + name;
+  $('rec-file').classList.remove('hidden-ns');
+  $('rec-bar').style.width = '100%';
+  toast(`CSV saved · ${count.toLocaleString()} samples`);
+  rec.rows = [];
+}
+
+$('rec-btn').addEventListener('click', async () => {
+  if (rec.on) { recStop(true); return; }
+  if (!motionState.active) {
+    // Called synchronously inside the click so iOS keeps the user-gesture context.
+    const ok = await activateMotion();
+    if (!ok) {
+      $('rec-status').textContent = 'Sensors unavailable or permission denied — see badges above.';
+      $('rec-status').className = 'text-[11px] text-red-500 mt-2.5';
+      return;
+    }
+  }
+  recStart();
+});
+$('rec-discard').addEventListener('click', () => recStop(false));
+
+/* ============================================================
+   RENDER LOOP — Motion visuals (gated per active tab)
+   ============================================================ */
+function renderMotionVisuals() {
+  if (motionState.active) {
+    if (activeTab === 'motion') {
+      const { alpha, beta, gamma } = motionState.orient;
+      const rx = -beta;
+      const ry = (isIOS ? alpha : -alpha);
+      const rz = gamma;
+      $('cube').style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
+      $('or-a').textContent = fmt(alpha, 1) + '°';
+      $('or-b').textContent = fmt(beta, 1)  + '°';
+      $('or-g').textContent = fmt(gamma, 1) + '°';
+
+      const bx = Math.max(-45, Math.min(45, gamma));
+      const by = Math.max(-45, Math.min(45, beta));
+      const px = (bx / 45) * 80;
+      const py = (by / 45) * 80;
+      const bubble = $('level-bubble');
+      bubble.style.left = `calc(50% + ${px}px)`;
+      bubble.style.top  = `calc(50% + ${py}px)`;
+      const flat = Math.abs(bx) < 1 && Math.abs(by) < 1;
+      bubble.classList.toggle('off', !flat);
+      $('level-x').textContent = fmt(gamma, 1) + '°';
+      $('level-y').textContent = fmt(beta, 1) + '°';
+      $('level-x').className = 'text-sm font-bold mono ' + (Math.abs(gamma) < 1 ? 'text-emerald' : 'text-amber');
+      $('level-y').className = 'text-sm font-bold mono ' + (Math.abs(beta)  < 1 ? 'text-emerald' : 'text-amber');
+
+      const { x, y, z, gx, gy, gz } = motionState.motion;
+      $('ac-x').textContent = fmt(x, 2);
+      $('ac-y').textContent = fmt(y, 2);
+      $('ac-z').textContent = fmt(z, 2);
+      const gTotal = Math.hypot(gx, gy, gz) / 9.81;
+      $('ac-g').textContent = fmt(gTotal, 2) + ' G';
+      $('ac-peak').textContent = fmt(motionState.peakG, 2) + ' G';
+
+      $('gy-a').textContent = fmt(motionState.rot.a, 1);
+      $('gy-b').textContent = fmt(motionState.rot.b, 1);
+      $('gy-g').textContent = fmt(motionState.rot.g, 1);
+
+      drawScope();
+    }
+    if (activeTab === 'compass') drawCompass();
+  }
+  requestAnimationFrame(renderMotionVisuals);
+}
+
+/* ============================================================
+   CANVAS SIZING (DPR-capped, guarded against hidden panels)
+   ============================================================ */
+function sizeCanvas(cv, ctx, hCss) {
+  const r = cv.getBoundingClientRect();
+  if (r.width < 10) return false;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr);
+  cv.height = Math.round(hCss * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return true;
+}
+
+/* ============================================================
+   OSCILLOSCOPE
+   ============================================================ */
+const scopeCanvas = $('scope');
+const scopeCtx = scopeCanvas.getContext('2d');
+function drawScope() {
+  if (!scopeCanvas.width) return;
+  const w = scopeCanvas.clientWidth, h = 200;
+  scopeCtx.clearRect(0, 0, w, h);
+  scopeCtx.strokeStyle = 'rgba(255,255,255,0.05)';
+  scopeCtx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const y = (h / 4) * i;
+    scopeCtx.beginPath(); scopeCtx.moveTo(0, y); scopeCtx.lineTo(w, y); scopeCtx.stroke();
+  }
+  scopeCtx.strokeStyle = 'rgba(255,255,255,0.12)';
+  scopeCtx.beginPath(); scopeCtx.moveTo(0, h/2); scopeCtx.lineTo(w, h/2); scopeCtx.stroke();
+  const drawSeries = (buf, color) => {
+    scopeCtx.strokeStyle = color;
+    scopeCtx.lineWidth = 1.5;
+    scopeCtx.beginPath();
+    const scale = h / 40;
+    for (let i = 0; i < SCOPE_LEN; i++) {
+      const idx = (scopeIdx + i) % SCOPE_LEN;
+      const x = (i / (SCOPE_LEN - 1)) * w;
+      const y = h/2 - buf[idx] * scale;
+      if (i === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
+    }
+    scopeCtx.stroke();
+  };
+  drawSeries(scopeX, '#00F0FF');
+  drawSeries(scopeY, '#10B981');
+  drawSeries(scopeZ, '#F59E0B');
+}
+
+/* ============================================================
+   COMPASS
+   ============================================================ */
+(function buildCompassTicks() {
+  const g = $('compass-ticks');
+  let html = '';
+  for (let deg = 0; deg < 360; deg += 5) {
+    const isCardinal = deg % 90 === 0;
+    const isMajor = deg % 30 === 0;
+    const r1 = 115, r2 = isCardinal ? 100 : (isMajor ? 105 : 110);
+    const a = (deg - 90) * Math.PI / 180;
+    const x1 = 130 + Math.cos(a) * r1, y1 = 130 + Math.sin(a) * r1;
+    const x2 = 130 + Math.cos(a) * r2, y2 = 130 + Math.sin(a) * r2;
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${isCardinal ? '#EF4444' : isMajor ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.15)'}" stroke-width="${isCardinal ? 2 : 1}"/>`;
+  }
+  g.innerHTML = html;
+})();
+
+function cardinal(h) {
+  const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+  return dirs[Math.round(h / 45) % 8];
+}
+
+function drawCompass() {
+  const h = motionState.compass.heading;
+  if (h === null || h === undefined) {
+    $('comp-deg').textContent = '—°';
+    $('comp-dir').textContent = '—';
+    $('comp-acc').textContent = '—';
+    return;
+  }
+  $('compass-needle').setAttribute('transform', `rotate(${-h} 130 130)`);
+  $('comp-deg').textContent = Math.round(h) + '°';
+  $('comp-dir').textContent = cardinal(h);
+  const acc = motionState.compass.accuracy;
+  $('comp-acc').textContent = (typeof acc === 'number')
+    ? (acc < 0 ? 'UNCAL' : '±' + Math.round(acc) + '°')
+    : (acc || '—');
+}
+
+/* ============================================================
+   GPS
+   ============================================================ */
+let gpsWatchId = null;
+function startGPS() {
+  if (!navigator.geolocation) {
+    $('gps-badge').innerHTML = '<span class="dot"></span>NOT SUPPORTED';
+    $('gps-badge').className = 'badge badge-locked';
+    return;
+  }
+  $('gps-start').disabled = true;
+  $('gps-stop').disabled = false;
+  $('gps-badge').innerHTML = '<span class="dot"></span>ACQUIRING';
+  $('gps-badge').className = 'badge badge-active';
+  gpsWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const c = pos.coords;
+      $('gps-lat').textContent = c.latitude.toFixed(6);
+      $('gps-lon').textContent = c.longitude.toFixed(6);
+      $('gps-alt').textContent = c.altitude !== null ? c.altitude.toFixed(1) + ' m' : 'N/A';
+      $('gps-acc').textContent = '±' + c.accuracy.toFixed(1) + ' m';
+      $('gps-spd').textContent = c.speed !== null ? (c.speed * 3.6).toFixed(1) : '—';
+      $('gps-hdg').textContent = c.heading !== null ? Math.round(c.heading) + '°' : '—';
+      $('gps-badge').innerHTML = '<span class="dot"></span>LOCKED';
+      $('gps-badge').className = 'badge badge-live';
+    },
+    (err) => {
+      $('gps-badge').innerHTML = '<span class="dot"></span>ERROR';
+      $('gps-badge').className = 'badge badge-denied';
+      $('gps-lat').textContent = err.message;
+    },
+    { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }
+  );
+}
+function stopGPS() {
+  if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+  gpsWatchId = null;
+  $('gps-start').disabled = false;
+  $('gps-stop').disabled = true;
+  $('gps-badge').innerHTML = '<span class="dot"></span>STANDBY';
+  $('gps-badge').className = 'badge badge-wait';
+}
+$('gps-start').addEventListener('click', startGPS);
+$('gps-stop').addEventListener('click', stopGPS);
+
+/* ============================================================
+   MICROPHONE / SOUND METER
+   ============================================================ */
+let micCtx = null, micAnalyser = null, micStream = null, micRunning = false;
+const micTimeBuf = new Uint8Array(2048);
+let micFreqBuf = null;
+let micPeak = -Infinity;
+
+async function startMic() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const AC = window.AudioContext || window.webkitAudioContext;
+    micCtx = new AC();
+    const src = micCtx.createMediaStreamSource(micStream);
+    micAnalyser = micCtx.createAnalyser();
+    micAnalyser.fftSize = 2048;
+    micAnalyser.smoothingTimeConstant = 0.6;
+    src.connect(micAnalyser);
+    micFreqBuf = new Uint8Array(micAnalyser.frequencyBinCount);
+    micRunning = true;
+    $('mic-start').disabled = true;
+    $('mic-stop').disabled = false;
+    $('mic-badge').innerHTML = '<span class="dot"></span>LIVE';
+    $('mic-badge').className = 'badge badge-live';
+    micPeak = -Infinity;
+    renderMic();
+  } catch (e) {
+    $('mic-badge').innerHTML = '<span class="dot"></span>DENIED';
+    $('mic-badge').className = 'badge badge-denied';
+  }
+}
+function stopMic() {
+  micRunning = false;
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  if (micCtx) micCtx.close().catch(()=>{});
+  micStream = null; micCtx = null; micAnalyser = null; micFreqBuf = null;
+  $('mic-start').disabled = false;
+  $('mic-stop').disabled = true;
+  $('mic-badge').innerHTML = '<span class="dot"></span>STANDBY';
+  $('mic-badge').className = 'badge badge-wait';
+  $('mic-db').textContent = '— dB';
+  $('mic-bar').style.width = '0%';
+}
+$('mic-start').addEventListener('click', startMic);
+$('mic-stop').addEventListener('click', stopMic);
+
+const specCanvas = $('spectrum');
+const specCtx = specCanvas.getContext('2d');
+function renderMic() {
+  if (!micRunning || !micAnalyser) return;
+  micAnalyser.getByteTimeDomainData(micTimeBuf);
+  let sum = 0;
+  for (let i = 0; i < micTimeBuf.length; i++) {
+    const v = (micTimeBuf[i] - 128) / 128;
+    sum += v * v;
+  }
+  const rms = Math.sqrt(sum / micTimeBuf.length);
+  const db = rms > 0 ? 20 * Math.log10(rms) : -100;
+  const dbDisplay = Math.max(-60, Math.min(0, db));
+  $('mic-db').textContent = dbDisplay.toFixed(1) + ' dB';
+  if (dbDisplay > micPeak) micPeak = dbDisplay;
+  $('mic-peak').textContent = (micPeak === -Infinity ? '—' : micPeak.toFixed(1)) + ' dB';
+  const pct = Math.max(0, Math.min(100, ((dbDisplay + 60) / 60) * 100));
+  $('mic-bar').style.width = pct + '%';
+  $('mic-bar').className = 'progress-fill ' + (pct > 80 ? 'progress-fill-red' : pct > 50 ? 'progress-fill-amber' : '');
+  if (activeTab === 'screen') {
+    micAnalyser.getByteFrequencyData(micFreqBuf);
+    drawSpectrum();
+  }
+  requestAnimationFrame(renderMic);
+}
+function drawSpectrum() {
+  if (!specCanvas.width || !micFreqBuf || !micCtx) return;
+  const w = specCanvas.clientWidth, h = 120;
+  specCtx.clearRect(0, 0, w, h);
+  const bars = 48;
+  const bw = w / bars;
+  const binHz = micCtx.sampleRate / micAnalyser.fftSize;
+  const nyquist = micCtx.sampleRate / 2;
+  for (let i = 0; i < bars; i++) {
+    // Log-spaced 20 Hz → Nyquist bands for a perceptually even spectrum.
+    const f0 = 20 * Math.pow(nyquist / 20, i / bars);
+    const f1 = 20 * Math.pow(nyquist / 20, (i + 1) / bars);
+    let b0 = Math.max(0, Math.floor(f0 / binHz));
+    let b1 = Math.min(micFreqBuf.length - 1, Math.max(b0, Math.ceil(f1 / binHz) - 1));
+    let sum = 0, n = 0;
+    for (let b = b0; b <= b1; b++) { sum += micFreqBuf[b]; n++; }
+    const v = n > 0 ? (sum / n) / 255 : 0;
+    const bh = Math.max(1, v * h);
+    const grad = specCtx.createLinearGradient(0, h - bh, 0, h);
+    grad.addColorStop(0, '#00F0FF');
+    grad.addColorStop(1, 'rgba(16,185,129,0.25)');
+    specCtx.fillStyle = grad;
+    specCtx.fillRect(i * bw + 1, h - bh, bw - 2, bh);
+  }
+}
+
+/* ============================================================
+   ★ NEW MODULE B — SPEAKER TONE GENERATOR & FREQUENCY SWEEP
+   ============================================================ */
+const TONE_FMIN = 20, TONE_FMAX = 20000, TONE_RATIO = TONE_FMAX / TONE_FMIN; // 1000
+const TONE_MAX_GAIN = 0.6;
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const tone = {
+  ctx: null, osc: null, gain: null, merger: null, analyser: null, buf: null,
+  playing: false, freq: 440, vol: 30, wave: 'sine', chan: 'stereo',
+  sweep: null, sweepDur: 20, raf: 0, suspendT: 0,
+};
+const sliderToF = (v) => TONE_FMIN * Math.pow(TONE_RATIO, v / 1000);
+const fToSlider = (f) => 1000 * Math.log(f / TONE_FMIN) / Math.log(TONE_RATIO);
+const gainFor = (v) => Math.pow(v / 100, 1.6) * TONE_MAX_GAIN;
+
+const toneScope = $('tone-scope');
+const toneScopeCtx = toneScope.getContext('2d');
+
+function toneEnsureCtx() {
+  if (tone.ctx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  tone.ctx = new AC();
+  tone.gain = tone.ctx.createGain();
+  tone.gain.gain.value = 0;
+  tone.analyser = tone.ctx.createAnalyser();
+  tone.analyser.fftSize = 2048;
+  tone.buf = new Uint8Array(2048);
+  tone.merger = tone.ctx.createChannelMerger(2);
+  tone.gain.connect(tone.analyser);
+  tone.merger.connect(tone.ctx.destination);
+  toneRoute();
+}
+function toneRoute() {
+  if (!tone.gain) return;
+  try { tone.gain.disconnect(tone.merger); } catch (_) {}
+  if (tone.chan !== 'right') tone.gain.connect(tone.merger, 0, 0);
+  if (tone.chan !== 'left')  tone.gain.connect(tone.merger, 0, 1);
+}
+
+async function toneStart() {
+  if (tone.playing) return;
+  toneEnsureCtx();
+  clearTimeout(tone.suspendT);
+  try { await tone.ctx.resume(); } catch (_) {}
+  const now = tone.ctx.currentTime;
+  tone.osc = tone.ctx.createOscillator();
+  tone.osc.type = tone.wave;
+  tone.osc.frequency.setValueAtTime(tone.freq, now);
+  tone.osc.connect(tone.gain);
+  tone.gain.gain.cancelScheduledValues(now);
+  tone.gain.gain.setValueAtTime(0.0001, now);
+  tone.gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainFor(tone.vol)), now + 0.08);
+  tone.osc.start(now);
+  tone.playing = true;
+  toneUI();
+  toneStatus('PLAYING · ' + tone.wave.toUpperCase() + ' · ' + tone.chan.toUpperCase());
+  cancelAnimationFrame(tone.raf);
+  toneLoop();
+}
+
+function toneStop() {
+  if (!tone.playing) return;
+  tone.playing = false;
+  tone.sweep = null;
+  const now = tone.ctx.currentTime;
+  tone.gain.gain.cancelScheduledValues(now);
+  tone.gain.gain.setValueAtTime(Math.max(tone.gain.gain.value, 0.0001), now);
+  tone.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+  const o = tone.osc;
+  tone.osc = null;
+  try { o.stop(now + 0.12); } catch (_) {}
+  o.onended = () => { try { o.disconnect(); } catch (_) {} };
+  cancelAnimationFrame(tone.raf);
+  tone.suspendT = setTimeout(() => {
+    if (!tone.playing && tone.ctx) tone.ctx.suspend().catch(() => {});
+  }, 250);
+  toneUI();
+  setSweepUI(false);
+  drawToneScope();
+}
+
+function toneUI() {
+  const b = $('tone-play');
+  if (tone.playing) {
+    b.className = 'btn btn-red flex-col w-20 h-20 rounded-xl text-lg flex-shrink-0 glow-amber';
+    b.innerHTML = '■<span class="text-[10px] tracking-widest">STOP</span>';
+    b.setAttribute('aria-pressed', 'true');
+    $('tone-badge').className = 'badge badge-live';
+    $('tone-badge').innerHTML = '<span class="dot"></span>OUTPUT LIVE';
+    $('hdr-tone').classList.remove('hidden-ns');
+  } else {
+    b.className = 'btn btn-emerald flex-col w-20 h-20 rounded-xl text-lg flex-shrink-0';
+    b.innerHTML = '▶<span class="text-[10px] tracking-widest">PLAY</span>';
+    b.setAttribute('aria-pressed', 'false');
+    $('tone-badge').className = 'badge badge-wait';
+    $('tone-badge').innerHTML = '<span class="dot"></span>STANDBY';
+    $('hdr-tone').classList.add('hidden-ns');
+    toneStatus('Ready — press play. Sweep runs 20 Hz → 20 kHz exponentially.');
+  }
+}
+
+function toneStatus(msg, ok) {
+  $('tone-status').textContent = msg;
+  $('tone-status').className = 'text-[11px] mt-0 ' + (ok ? 'text-emerald' : 'text-muted');
+}
+
+function fmtFreq(f) {
+  return f < 1000 ? Math.round(f) + ' Hz' : (f / 1000).toFixed(f < 10000 ? 2 : 1) + ' kHz';
+}
+function nearestNote(f) {
+  const midi = Math.round(69 + 12 * Math.log2(f / 440));
+  if (midi < 0 || midi > 127) return '—';
+  return NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+}
+
+function updateFreqUI() {
+  const f = tone.freq;
+  $('tone-freq').textContent = fmtFreq(f);
+  $('tone-note').textContent = '≈ ' + nearestNote(f);
+  const sv = Math.round(fToSlider(f));
+  const slider = $('tone-slider');
+  if (Number(slider.value) !== sv) slider.value = sv;
+  slider.style.setProperty('--fill', (sv / 10) + '%');
+  document.querySelectorAll('#tone-presets .chip').forEach(ch => {
+    const cf = Number(ch.dataset.f);
+    ch.classList.toggle('on', Math.abs(cf - f) / cf < 0.01);
+  });
+  if (tone.playing) {
+    const label = '♪ ' + fmtFreq(f);
+    if ($('hdr-tone-f').textContent !== label) $('hdr-tone-f').textContent = label;
+  }
+}
+
+function toneSetFreq(f, fromSweep) {
+  f = Math.max(TONE_FMIN, Math.min(TONE_FMAX, f));
+  tone.freq = f;
+  if (!fromSweep) {
+    if (tone.sweep) {
+      tone.sweep = null;
+      setSweepUI(false);
+      toneStatus('MANUAL CONTROL · sweep cancelled');
+    }
+    if (tone.playing && tone.osc) {
+      const now = tone.ctx.currentTime;
+      tone.osc.frequency.cancelScheduledValues(now);
+      tone.osc.frequency.setTargetAtTime(f, now, 0.02);
+    }
+  }
+  updateFreqUI();
+}
+
+function setSweepUI(active) {
+  $('tone-sweep').disabled = active;
+  $('tone-sweep').textContent = active ? '… SWEEPING' : '▶ AUTO SWEEP';
+  if (!active) $('tone-sweepbar').style.width = '0%';
+  document.querySelectorAll('#tone-sweepdur button').forEach(b => b.disabled = active);
+}
+
+async function toneSweepStart() {
+  if (tone.sweep) return;
+  if (!tone.playing) {
+    tone.freq = TONE_FMIN;
+    await toneStart();
+    if (!tone.playing) return;
+  }
+  const dur = tone.sweepDur;
+  const now = tone.ctx.currentTime;
+  tone.osc.frequency.cancelScheduledValues(now);
+  tone.osc.frequency.setValueAtTime(TONE_FMIN, now);
+  tone.osc.frequency.exponentialRampToValueAtTime(TONE_FMAX, now + dur);
+  tone.sweep = { t0: performance.now(), dur: dur * 1000 };
+  setSweepUI(true);
+  toneStatus('SWEEPING 20 Hz → 20 kHz · ' + dur + 's — listen for dropouts & your upper limit.');
+}
+
+function toneLoop() {
+  if (!tone.playing) return;
+  if (tone.sweep) {
+    const el = performance.now() - tone.sweep.t0;
+    const p = Math.min(1, el / tone.sweep.dur);
+    toneSetFreq(TONE_FMIN * Math.pow(TONE_RATIO, p), true);
+    $('tone-sweepbar').style.width = (p * 100).toFixed(1) + '%';
+    if (p >= 1) {
+      toneStop();
+      toneStatus('SWEEP COMPLETE ✓ · full 20 Hz – 20 kHz range played.', true);
+      toast('Frequency sweep complete');
+      return;
+    }
+  }
+  if (activeTab === 'screen') drawToneScope();
+  tone.raf = requestAnimationFrame(toneLoop);
+}
+
+function drawToneScope() {
+  if (!toneScope.width) return;
+  const w = toneScope.clientWidth, h = 110;
+  toneScopeCtx.clearRect(0, 0, w, h);
+  toneScopeCtx.strokeStyle = 'rgba(255,255,255,0.06)';
+  toneScopeCtx.lineWidth = 1;
+  toneScopeCtx.beginPath(); toneScopeCtx.moveTo(0, h/2); toneScopeCtx.lineTo(w, h/2); toneScopeCtx.stroke();
+  toneScopeCtx.strokeStyle = tone.playing ? '#00F0FF' : 'rgba(0,240,255,0.25)';
+  toneScopeCtx.lineWidth = 1.6;
+  toneScopeCtx.beginPath();
+  if (tone.playing && tone.analyser) {
+    tone.analyser.getByteTimeDomainData(tone.buf);
+    for (let i = 0; i < tone.buf.length; i++) {
+      const x = (i / (tone.buf.length - 1)) * w;
+      const y = h/2 - ((tone.buf[i] - 128) / 128) * (h/2 - 6);
+      if (i === 0) toneScopeCtx.moveTo(x, y); else toneScopeCtx.lineTo(x, y);
+    }
+  } else {
+    toneScopeCtx.moveTo(0, h/2); toneScopeCtx.lineTo(w, h/2);
+  }
+  toneScopeCtx.stroke();
+}
+
+/* Tone controls wiring */
+$('tone-play').addEventListener('click', () => { tone.playing ? toneStop() : toneStart(); });
+$('tone-slider').addEventListener('input', (e) => toneSetFreq(sliderToF(Number(e.target.value)), false));
+$('tone-vol').addEventListener('input', (e) => {
+  tone.vol = Number(e.target.value);
+  $('tone-volval').textContent = tone.vol + '%';
+  e.target.style.setProperty('--fill', tone.vol + '%');
+  if (tone.playing && tone.gain) {
+    tone.gain.gain.setTargetAtTime(Math.max(0.0001, gainFor(tone.vol)), tone.ctx.currentTime, 0.05);
+  }
+});
+document.querySelectorAll('#tone-wave button').forEach(b => b.addEventListener('click', () => {
+  tone.wave = b.dataset.w;
+  document.querySelectorAll('#tone-wave button').forEach(x => x.classList.toggle('on', x === b));
+  if (tone.playing && tone.osc) tone.osc.type = tone.wave;
+  if (tone.playing) toneStatus('PLAYING · ' + tone.wave.toUpperCase() + ' · ' + tone.chan.toUpperCase());
+}));
+document.querySelectorAll('#tone-chan button').forEach(b => b.addEventListener('click', () => {
+  tone.chan = b.dataset.c;
+  document.querySelectorAll('#tone-chan button').forEach(x => x.classList.toggle('on', x === b));
+  toneRoute();
+  if (tone.playing) toneStatus('PLAYING · ' + tone.wave.toUpperCase() + ' · ' + tone.chan.toUpperCase());
+}));
+document.querySelectorAll('#tone-presets .chip').forEach(ch => ch.addEventListener('click', () => toneSetFreq(Number(ch.dataset.f), false)));
+document.querySelectorAll('#tone-sweepdur button').forEach(b => b.addEventListener('click', () => {
+  tone.sweepDur = Number(b.dataset.d);
+  document.querySelectorAll('#tone-sweepdur button').forEach(x => x.classList.toggle('on', x === b));
+}));
+$('tone-sweep').addEventListener('click', toneSweepStart);
+
+// Safety: never keep blasting audio when the app is hidden.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && tone.playing) toneStop();
+});
+
+/* ============================================================
+   ★ NEW MODULE C — FULL-SCREEN DEAD PIXEL / OLED TESTER
+   ============================================================ */
+const ST_COLORS = [
+  { name: 'RED',      hex: '#FF0000', dark: false },
+  { name: 'GREEN',    hex: '#00FF00', dark: true  },
+  { name: 'BLUE',     hex: '#0000FF', dark: false },
+  { name: 'WHITE',    hex: '#FFFFFF', dark: true  },
+  { name: 'BLACK',    hex: '#000000', dark: false },
+  { name: 'GRAY 50%', hex: '#808080', dark: false },
+];
+const stOverlay = $('screentest');
+let stIdx = 0, stOpen = false, stDimT = 0;
+
+(function buildStDots() {
+  $('st-dots').innerHTML = ST_COLORS.map(() => '<span class="st-dot"></span>').join('');
+})();
+
+function stUndim() {
+  stOverlay.classList.remove('st-dim');
+  clearTimeout(stDimT);
+  stDimT = setTimeout(() => stOverlay.classList.add('st-dim'), 2600);
+}
+
+function stApply() {
+  const c = ST_COLORS[stIdx];
+  stOverlay.style.background = c.hex;
+  stOverlay.style.color = c.dark ? '#0B1220' : '#F3F4F6';
+  $('st-hud').style.background = c.dark ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.07)';
+  $('st-exit').style.background = c.dark ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.07)';
+  $('st-hud-step').textContent = (stIdx + 1) + '/' + ST_COLORS.length;
+  $('st-hud-name').textContent = c.name;
+  $('st-hud-hex').textContent = c.hex;
+  $('st-hint').textContent = stIdx === ST_COLORS.length - 1 ? 'Tap anywhere to finish' : 'Tap anywhere for next color';
+  document.querySelectorAll('#st-dots .st-dot').forEach((d, i) => d.classList.toggle('on', i === stIdx));
+  stUndim();
+}
+
+function stAdvance() {
+  if (!stOpen) return;
+  stIdx++;
+  if (stIdx >= ST_COLORS.length) { stClose(true); return; }
+  stApply();
+}
+function stBack() {
+  if (!stOpen) return;
+  stIdx = Math.max(0, stIdx - 1);
+  stApply();
+}
+
+function stKeyHandler(e) {
+  if (!stOpen) return;
+  if (e.key === 'Escape') { e.preventDefault(); stClose(false); }
+  else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stAdvance(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); stBack(); }
+}
+
+function stShow() {
+  stOpen = true;
+  stIdx = 0;
+  stOverlay.classList.add('open');
+  stOverlay.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  stApply();
+  // Element fullscreen where supported (Android/desktop). iPhone Safari: viewport overlay fallback.
+  try {
+    const req = stOverlay.requestFullscreen || stOverlay.webkitRequestFullscreen;
+    if (req) {
+      const p = req.call(stOverlay);
+      if (p && p.catch) p.catch(() => {});
+    }
+  } catch (_) {}
+  document.addEventListener('keydown', stKeyHandler);
+}
+
+function stClose(completed) {
+  if (!stOpen) return;
+  stOpen = false;
+  clearTimeout(stDimT);
+  stOverlay.classList.remove('open');
+  stOverlay.classList.remove('st-dim');
+  stOverlay.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  document.removeEventListener('keydown', stKeyHandler);
+  try {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+  } catch (_) {}
+  if (completed) {
+    const t = new Date().toLocaleTimeString();
+    $('st-lastrun').textContent = `Completed 6/6 fields ✓ at ${t} · any dot that stayed off-color = dead/stuck pixel.`;
+    $('st-lastrun').className = 'text-[10px] text-emerald mt-2';
+    toast('Screen test complete · 6/6 fields');
+  } else {
+    $('st-lastrun').textContent = `Exited early at field ${stIdx + 1}/6 · tap start to run the full cycle.`;
+    $('st-lastrun').className = 'text-[10px] text-muted mt-2';
+  }
+}
+
+$('st-start').addEventListener('click', stShow);
+stOverlay.addEventListener('click', stAdvance);
+$('st-exit').addEventListener('click', (e) => { e.stopPropagation(); stClose(false); });
+stOverlay.addEventListener('pointermove', () => { if (stOpen) stUndim(); });
+stOverlay.addEventListener('touchmove', (e) => { if (stOpen) e.preventDefault(); }, { passive: false });
+
+/* ============================================================
+   FPS / PROMOTION DETECTION
+   ============================================================ */
+let fpsLast = 0, fpsFrames = 0, fpsCurrent = 0, fpsLastSample = 0;
+const fpsHistory = new Array(60).fill(0);
+let fpsHistoryIdx = 0;
+function buildSparkline() {
+  const host = $('fps-spark');
+  host.innerHTML = '';
+  for (let i = 0; i < 60; i++) {
+    const b = document.createElement('div');
+    b.className = 'sparkline-bar';
+    host.appendChild(b);
+  }
+}
+buildSparkline();
+function fpsLoop(now) {
+  if (fpsLast) {
+    const delta = now - fpsLast;
+    fpsFrames++;
+    if (now - fpsLastSample >= 500) {
+      fpsCurrent = (fpsFrames * 1000) / (now - fpsLastSample);
+      fpsFrames = 0;
+      fpsLastSample = now;
+      $('fps-now').textContent = Math.round(fpsCurrent);
+      $('fps-ft').textContent = delta.toFixed(1) + ' ms';
+      const med = [...fpsHistory].sort((a,b)=>a-b)[30];
+      let hz = '…';
+      if (med > 100) hz = '120 Hz';
+      else if (med > 80) hz = '~90 Hz';
+      else if (med > 50) hz = '60 Hz';
+      else if (med > 0) hz = Math.round(med) + ' Hz';
+      $('fps-hz').textContent = hz;
+      fpsHistory[fpsHistoryIdx] = Math.min(120, fpsCurrent);
+      fpsHistoryIdx = (fpsHistoryIdx + 1) % 60;
+      const bars = $('fps-spark').children;
+      for (let i = 0; i < 60; i++) {
+        const idx = (fpsHistoryIdx + i) % 60;
+        const v = fpsHistory[idx];
+        bars[i].style.height = Math.max(2, (v / 120) * 40) + 'px';
+      }
+    }
+  }
+  fpsLast = now;
+  requestAnimationFrame(fpsLoop);
+}
+requestAnimationFrame(fpsLoop);
+
+/* ============================================================
+   MULTI-TOUCH PAD
+   ============================================================ */
+const touchCanvas = $('touchpad');
+const touchCtx = touchCanvas.getContext('2d');
+const activeTouches = new Map();
+function drawTouches() {
+  if (!touchCanvas.width) return;
+  const w = touchCanvas.clientWidth, h = 280;
+  touchCtx.clearRect(0, 0, w, h);
+  activeTouches.forEach((t, id) => {
+    const grad = touchCtx.createRadialGradient(t.x, t.y, 0, t.x, t.y, 40);
+    grad.addColorStop(0, 'rgba(0,240,255,0.4)');
+    grad.addColorStop(1, 'rgba(0,240,255,0)');
+    touchCtx.fillStyle = grad;
+    touchCtx.beginPath(); touchCtx.arc(t.x, t.y, 40, 0, Math.PI*2); touchCtx.fill();
+    touchCtx.strokeStyle = '#00F0FF';
+    touchCtx.lineWidth = 2;
+    touchCtx.beginPath(); touchCtx.arc(t.x, t.y, 22, 0, Math.PI*2); touchCtx.stroke();
+    touchCtx.fillStyle = '#00F0FF';
+    touchCtx.beginPath(); touchCtx.arc(t.x, t.y, 4, 0, Math.PI*2); touchCtx.fill();
+    touchCtx.fillStyle = '#E5E7EB';
+    touchCtx.font = '600 10px SF Mono, monospace';
+    touchCtx.fillText(`#${id}  (${Math.round(t.x)}, ${Math.round(t.y)})`, t.x + 28, t.y - 4);
+  });
+  $('touch-count').textContent = activeTouches.size;
+  if (activeTouches.size > 0) requestAnimationFrame(drawTouches);
+}
+function touchPos(touch) {
+  const r = touchCanvas.getBoundingClientRect();
+  return { x: touch.clientX - r.left, y: touch.clientY - r.top };
+}
+touchCanvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) activeTouches.set(t.identifier, touchPos(t));
+  drawTouches();
+}, { passive: false });
+touchCanvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) activeTouches.set(t.identifier, touchPos(t));
+  drawTouches();
+}, { passive: false });
+touchCanvas.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+  drawTouches();
+}, { passive: false });
+touchCanvas.addEventListener('touchcancel', (e) => {
+  for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+  drawTouches();
+});
+let mouseDown = false;
+touchCanvas.addEventListener('mousedown', (e) => {
+  mouseDown = true;
+  const r = touchCanvas.getBoundingClientRect();
+  activeTouches.set('mouse', { x: e.clientX - r.left, y: e.clientY - r.top });
+  drawTouches();
+});
+touchCanvas.addEventListener('mousemove', (e) => {
+  if (!mouseDown) return;
+  const r = touchCanvas.getBoundingClientRect();
+  activeTouches.set('mouse', { x: e.clientX - r.left, y: e.clientY - r.top });
+  drawTouches();
+});
+touchCanvas.addEventListener('mouseup', () => { mouseDown = false; activeTouches.delete('mouse'); drawTouches(); });
+touchCanvas.addEventListener('mouseleave', () => { mouseDown = false; activeTouches.delete('mouse'); drawTouches(); });
+
+/* ============================================================
+   ONLINE / OFFLINE + SECURE CONTEXT
+   ============================================================ */
+function updateOnline() {
+  const on = navigator.onLine;
+  $('onlineBadge').className = 'badge ' + (on ? 'badge-live' : 'badge-denied');
+  $('onlineText').textContent = on ? 'ONLINE' : 'OFFLINE';
+}
+function updateSecure() {
+  const sec = !!window.isSecureContext;
+  $('secBadge').className = 'badge ' + (sec ? 'badge-live' : 'badge-denied');
+  $('secText').textContent = sec ? 'TLS' : 'NO TLS';
+}
+window.addEventListener('online', updateOnline);
+window.addEventListener('offline', updateOnline);
+
+/* ============================================================
+   RESIZE HANDLER
+   ============================================================ */
+function onResize() {
+  if (sizeCanvas(scopeCanvas, scopeCtx, 200)) drawScope();
+  if (sizeCanvas(specCanvas, specCtx, 120) && micRunning) drawSpectrum();
+  if (sizeCanvas(touchCanvas, touchCtx, 280)) drawTouches();
+  if (sizeCanvas(toneScope, toneScopeCtx, 110)) drawToneScope();
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+function boot() {
+  probeHardware();
+  probeStorage();
+  setupRAM();
+  buildMatrix();
+  updateOnline();
+  updateSecure();
+  onResize();
+  doPing();
+  // Tone generator initial UI state
+  $('tone-vol').style.setProperty('--fill', tone.vol + '%');
+  updateFreqUI();
+  setSweepUI(false);
+  // Periodic refresh
+  setInterval(probeStorage, 8000);
+  setInterval(() => { if (activeTab === 'overview') doPing(); }, 15000);
+  // Master motion render loop
+  requestAnimationFrame(renderMotionVisuals);
+  if (!('DeviceMotionEvent' in window) && !('DeviceOrientationEvent' in window)) {
+    $('activate-btn').textContent = '⚠ MOTION SENSORS NOT AVAILABLE ON THIS BROWSER';
+  }
+}
+boot();
+</script>
+</body>
+</html>
